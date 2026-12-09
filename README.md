@@ -62,7 +62,7 @@ breaches (Have I Been Pwned, k-anonymity; set `HIBP_CHECK=off` to skip offline).
 
 ## Deploy
 
-See [DEPLOY.md](DEPLOY.md) for free hosting on Render + Neon. The build runs `npm run build:deploy` (migrate, seed, first-owner setup, build).
+See [DEPLOY.md](DEPLOY.md) for Vercel + Neon ([docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md) for Render). The build runs `npm run build:deploy` (migrate, seed, first-owner setup, build).
 
 ## Scripts
 
