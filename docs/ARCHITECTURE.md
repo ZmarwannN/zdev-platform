@@ -17,8 +17,20 @@ https://claude.ai/artifact/Pxu81tpHZVTvs3PrZLZs65
 - **Public IDs** (`ZDEV-EMP-0001`, `ZDEV-CLI-…`, `ZDEV-PRJ-…`, `ZDEV-INV-…`) come
   from `nextPublicId()` in `src/lib/ids.ts`: one atomic upsert on `IdSequence`
   inside the transaction that creates the record. Counters only increase.
-- **Authorization** (Phase 2) is enforced server-side in a single policy layer;
-  hiding UI is never the only check.
+- **Authentication** (`src/lib/auth`): Argon2id password hashes; random 256-bit
+  session tokens in an HttpOnly `__Host-` cookie with only their SHA-256 hash
+  stored; 7-day sliding expiry with a 30-day hard cap; sessions die instantly when
+  a user is deactivated; sign-in rate-limited per IP and per account.
+  We use our own session layer rather than Auth.js: credentials sign-in with
+  revocable database sessions is simpler and fully under our control this way.
+- **Authorization**: `permissions.ts` defines every permission and the role
+  defaults (the blueprint's matrix). Per-user overrides can add or remove
+  permissions, but never grant owner-only ones or give clients internal access.
+  Pages call `requirePagePermission()` (404 when refused); every server action
+  calls `authorize()` before touching data. `proxy.ts` only does an optimistic
+  cookie check.
+- **Audit log**: `audit()` records sign-ins (and failures), sign-outs, password
+  changes and every content/settings change with before/after values.
 
 ## Tech
 

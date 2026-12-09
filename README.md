@@ -5,11 +5,12 @@ in one Next.js + PostgreSQL application. See [docs/ARCHITECTURE.md](docs/ARCHITE
 
 ## Status
 
-- **Phase 1 (this release):** brand, public website (Home, About, Services,
-  Portfolio, Founder, Contact), database schema for the whole platform, inquiry
-  form saving to the database.
-- Next: Phase 2: sign-in, owner dashboard, role-based permissions, and editing
-  site content and portfolio from the dashboard.
+- **Phase 1:** brand, public website (Home, About, Services, Portfolio, Founder,
+  Contact), database schema for the whole platform, inquiry form.
+- **Phase 2:** secure sign-in (email or Z.Dev ID), sessions, role-based
+  permissions, audit log, portal with owner dashboard, and editing of portfolio,
+  services, founder profile, testimonials, contact settings and inquiries.
+- Next: Phase 3: employee and client accounts, ID generation and invitations.
 
 ## Run locally
 
@@ -23,13 +24,26 @@ npm run db:seed               # services, draft portfolio, founder profile
 npm run dev                   # http://localhost:3000
 ```
 
+### Create the owner account (once per database)
+
+```bash
+OWNER_EMAIL=you@example.com OWNER_NAME="Your Name" OWNER_PASSWORD='a-long-unique-passphrase' \
+  npm run owner:create
+```
+
+This creates `ZDEV-EMP-0001` with the Owner role. Sign in at `/login` with the
+email or the ID. Passwords need 12+ characters and are checked against known
+breaches (Have I Been Pwned, k-anonymity; set `HIBP_CHECK=off` to skip offline).
+
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server |
 | `npm run build` | Generate Prisma client and build |
-| `npm test` | Unit and database tests (needs `DATABASE_URL`) |
+| `npm test` | Unit, database and permission tests (needs `DATABASE_URL`) |
+| `npm run test:e2e` | Browser test of sign-in and role access against a running server (see `tests/e2e`) |
+| `npm run owner:create` | Create the owner account |
 | `npm run lint` / `npm run typecheck` | Static checks |
 | `npm run db:deploy` | Apply migrations in production |
 

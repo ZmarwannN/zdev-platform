@@ -1,16 +1,16 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
-import { formatPublicId, nextPublicId } from "@/lib/ids";
+import { formatPublicId, nextIdForPrefix } from "@/lib/ids";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
 describe("public IDs", () => {
   beforeEach(async () => {
-    await db.idSequence.deleteMany({ where: { prefix: { in: ["EMP", "CLI"] } } });
+    await db.idSequence.deleteMany({ where: { prefix: { in: ["TSA", "TSB"] } } });
   });
   afterAll(async () => {
-    await db.idSequence.deleteMany({ where: { prefix: { in: ["EMP", "CLI"] } } });
+    await db.idSequence.deleteMany({ where: { prefix: { in: ["TSA", "TSB"] } } });
     await db.$disconnect();
   });
 
@@ -20,26 +20,26 @@ describe("public IDs", () => {
   });
 
   it("issues sequential IDs per kind", async () => {
-    expect(await nextPublicId(db, "employee")).toBe("ZDEV-EMP-0001");
-    expect(await nextPublicId(db, "employee")).toBe("ZDEV-EMP-0002");
-    expect(await nextPublicId(db, "client")).toBe("ZDEV-CLI-0001");
+    expect(await nextIdForPrefix(db, "TSA")).toBe("ZDEV-TSA-0001");
+    expect(await nextIdForPrefix(db, "TSA")).toBe("ZDEV-TSA-0002");
+    expect(await nextIdForPrefix(db, "TSB")).toBe("ZDEV-TSB-0001");
   });
 
   it("never duplicates under concurrent requests", async () => {
-    const ids = await Promise.all(Array.from({ length: 40 }, () => nextPublicId(db, "employee")));
+    const ids = await Promise.all(Array.from({ length: 40 }, () => nextIdForPrefix(db, "TSA")));
     expect(new Set(ids).size).toBe(40);
   });
 
   it("does not reuse a number when the creating transaction rolls back", async () => {
-    await nextPublicId(db, "client"); // 0001
+    await nextIdForPrefix(db, "TSB"); // 0001
     // A failed create inside a transaction rolls the counter back with it,
     // so no record ever held that number; the next ID is still unique.
     await db
       .$transaction(async (tx) => {
-        await nextPublicId(tx, "client");
+        await nextIdForPrefix(tx, "TSB");
         throw new Error("boom");
       })
       .catch(() => {});
-    expect(await nextPublicId(db, "client")).toBe("ZDEV-CLI-0002");
+    expect(await nextIdForPrefix(db, "TSB")).toBe("ZDEV-TSB-0002");
   });
 });
