@@ -46,6 +46,22 @@ https://claude.ai/artifact/Pxu81tpHZVTvs3PrZLZs65
   action re-loads the project and checks access, and IDs inside forms (assignee,
   milestone) must belong to the same project. The client view selects
   client-safe fields only (no budget, tasks or internal updates).
+- **Finance** (`src/lib/finance`, `src/app/portal/finance`): every action needs
+  `finance.manage`. Invoice totals are recomputed on the server. Drafts carry a
+  temporary `DRAFT-…` reference and get the next `ZDEV-INV` number only when
+  sent, so sent invoices are numbered without gaps. "Overdue" is derived from
+  the due date by `effectiveStatus()`, never stored. `invoiceScope()` decides
+  who may read which invoices: clients see their company's sent invoices only.
+- **Files** (`src/lib/files`): bytes live in `FileBlob` (driver `db:`). The
+  `File` row is independent of storage, so moving to R2/S3 later only changes
+  `storageKey`. Uploads are capped at 4 MB to fit serverless request limits,
+  and the extension must be on the allowlist. `/portal/files/[id]` checks project access
+  and visibility, then sends an attachment with `application/octet-stream`
+  and a sandbox CSP.
+- **Notifications** (`src/lib/notify.ts`): written in the same request as the
+  change, never to the person who caused it, and only with internal links.
+- **Reports** (`src/lib/reports.ts`): shared by the page and the CSV export.
+  The export escapes values that a spreadsheet would read as formulas.
 - **Audit log**: `audit()` records sign-ins (and failures), sign-outs, password
   changes and every content/settings change with before/after values.
 

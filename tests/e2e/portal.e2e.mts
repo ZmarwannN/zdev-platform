@@ -258,6 +258,54 @@ async function run(browser: Browser) {
     assert.match(text, /100%/);
     if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-project.png`, fullPage: true });
   });
+  // ── Phase 5: files, notifications, invoices, reports ──
+  await step("owner shares a file with the client; the client is notified and downloads it", async () => {
+    await owner.goto(`${BASE}${projectUrl}`);
+    await owner.setInputFiles("#upload-file", { name: "brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 e2e") });
+    await owner.locator("input[name=visibility][value=CLIENT]").check();
+    await owner.getByRole("button", { name: "Upload" }).click();
+    await owner.getByText("Uploaded and shared with the client").waitFor();
+    await clientPage.goto(`${BASE}/portal/notifications`);
+    await clientPage.getByText("New file on").first().waitFor();
+    await clientPage.goto(`${BASE}${projectUrl}`);
+    const [dl] = await Promise.all([clientPage.waitForEvent("download"), clientPage.getByRole("link", { name: "brief.pdf" }).click()]);
+    assert.equal(dl.suggestedFilename(), "brief.pdf");
+  });
+  await step("owner drafts and sends an invoice; it gets a ZDEV-INV number", async () => {
+    await owner.goto(`${BASE}/portal/finance/invoices/new`);
+    await owner.selectOption("#organizationId", { label: "E2E Client Co" });
+    await owner.fill("#dueDate", "2027-01-31");
+    await owner.fill("input[name=item_description]", "Design sprint");
+    await owner.fill("input[name=item_quantity]", "2");
+    await owner.fill("input[name=item_price]", "1500");
+    await Promise.all([owner.waitForURL(/created=1/), owner.getByRole("button", { name: "Save draft" }).first().click()]);
+    await owner.getByRole("button", { name: "Send to client" }).click();
+    await owner.getByRole("button", { name: "Record payment" }).waitFor();
+    await owner.getByText(/^ZDEV-INV-\d{4}$/).waitFor();
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-invoice.png`, fullPage: true });
+  });
+  await step("client sees the invoice in their portal, but not finance or reports", async () => {
+    await clientPage.goto(`${BASE}/portal/invoices`);
+    await clientPage.getByText(/ZDEV-INV-\d{4}/).first().click();
+    await clientPage.getByText("$3,000.00").first().waitFor();
+    if (SHOTS) await clientPage.screenshot({ path: `${SHOTS}/client-invoice.png`, fullPage: true });
+    for (const p of ["/portal/finance", "/portal/finance/invoices", "/portal/reports"]) assert.equal(await refused(clientPage, p), true, p);
+  });
+  await step("owner records a payment and the invoice shows as paid", async () => {
+    await owner.getByRole("button", { name: "Record payment" }).click();
+    await owner.getByText("Paid", { exact: true }).first().waitFor();
+  });
+  await step("owner opens reports and downloads a CSV", async () => {
+    await owner.goto(`${BASE}/portal/reports`);
+    await owner.getByText("Revenue, last 12 months").waitFor();
+    const [dl] = await Promise.all([owner.waitForEvent("download"), owner.locator("a[href='/portal/reports/export?kind=projects']").click()]);
+    assert.match(dl.suggestedFilename(), /^zdev-projects-.*\.csv$/);
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/reports.png`, fullPage: true });
+  });
+  await step("developer can't open finance, reports or the client's invoices", async () => {
+    for (const p of ["/portal/finance", "/portal/reports", "/portal/invoices"]) assert.equal(await refused(devPage, p), true, p);
+  });
+
   await devPage.context().close();
   await clientPage.context().close();
 

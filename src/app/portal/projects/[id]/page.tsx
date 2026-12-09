@@ -26,7 +26,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           Project created as {header.publicId}. Add the team under Settings &amp; team, then milestones and tasks.
         </p>
       )}
-      {access.asClient ? <ClientProjectView projectId={id} /> : <TeamProjectView projectId={id} access={access} me={me} />}
+      {access.asClient ? <ClientProjectView projectId={id} meId={me.id} /> : <TeamProjectView projectId={id} access={access} me={me} />}
     </PageBody>
   );
 }

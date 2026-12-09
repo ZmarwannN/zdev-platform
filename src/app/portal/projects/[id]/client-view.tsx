@@ -4,13 +4,14 @@ import { Badge, Panel } from "@/components/portal/page";
 import { db } from "@/lib/db";
 import { CHANGE_STATUS, fmtDate, MILESTONE_STATUS, REVIEW_STATUS } from "@/lib/projects/labels";
 import { createChangeRequest, reviewDeliverable, reviewMilestone } from "../actions";
+import { FilesPanel } from "../files-panel";
 import { ReviewForm } from "../review-form";
 import { Meta, ProgressBar } from "../ui";
 
 // What a client sees. Only client-safe fields are selected here: no budget,
 // tasks, internal updates or team details beyond names.
 
-export async function ClientProjectView({ projectId }: { projectId: string }) {
+export async function ClientProjectView({ projectId, meId }: { projectId: string; meId: string }) {
   const p = await db.project.findUniqueOrThrow({
     where: { id: projectId },
     select: {
@@ -25,7 +26,7 @@ export async function ClientProjectView({ projectId }: { projectId: string }) {
       },
       deliverables: {
         orderBy: { createdAt: "desc" },
-        select: { id: true, title: true, description: true, url: true, status: true, clientNote: true, createdAt: true, reviewedAt: true },
+        select: { id: true, title: true, description: true, url: true, fileId: true, status: true, clientNote: true, createdAt: true, reviewedAt: true },
       },
       progressReports: {
         where: { visibleToClient: true },
@@ -94,6 +95,11 @@ export async function ClientProjectView({ projectId }: { projectId: string }) {
                       Open deliverable ↗
                     </a>
                   )}
+                  {d.fileId && (
+                    <a href={`/portal/files/${d.fileId}`} className="mt-2 ml-0 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4 sm:ml-4">
+                      Download file
+                    </a>
+                  )}
                   {d.clientNote && d.status !== "SUBMITTED" && <p className="mt-2 text-sm text-graphite">Your notes: {d.clientNote}</p>}
                   {d.status === "SUBMITTED" && <ReviewForm action={reviewDeliverable.bind(null, d.id)} what="deliverable" id={d.id} />}
                 </li>
@@ -103,6 +109,8 @@ export async function ClientProjectView({ projectId }: { projectId: string }) {
             <p className="text-sm text-graphite">Work sent to you for review appears here.</p>
           )}
         </Panel>
+
+        <FilesPanel projectId={projectId} meId={meId} asClient canUpload canManage={false} hasClient />
 
         <Panel title="Updates from the team">
           {p.progressReports.length ? (

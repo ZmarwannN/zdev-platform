@@ -20,7 +20,15 @@ in one Next.js + PostgreSQL application. See [docs/ARCHITECTURE.md](docs/ARCHITE
   internal), deliverables sent for review, and change requests. Clients see
   only their company's projects, approve milestones and deliverables, and
   request changes. Progress follows the task board. "My tasks" for the team.
-- Next: Phase 5: finance, files, notifications and reports.
+- **Phase 5:** finance for the owner: invoices with line items and tax, with
+  `ZDEV-INV-…` numbers issued only when sent. Also payments, derived overdue
+  status, expenses and a printable invoice. Clients see their own sent
+  invoices. Project files and deliverable attachments are stored in Postgres,
+  limited to 4 MB, and always served as permission-checked downloads. In-app
+  notifications cover assignments, approvals, invoices, files and requests.
+  Reports cover revenue, unpaid invoices by age, project health and team
+  workload, each with a CSV export.
+- Next: Phase 6: security testing, responsive polish, performance, deployment.
 
 ### Email
 

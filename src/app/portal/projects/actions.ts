@@ -10,6 +10,9 @@ import { refresh } from "next/cache";
 import { nextPublicId } from "@/lib/ids";
 import { canUpdateTask, type ProjectAccess } from "@/lib/projects/access";
 import { loadProjectAccess } from "@/lib/projects/load";
+import { clientContactIds, notify, projectLeadIds } from "@/lib/notify";
+import { checkUpload } from "@/lib/files/policy";
+import { storeFile } from "@/lib/files/storage";
 import { requestMeta } from "@/lib/request";
 import { firstError } from "@/lib/validation/content";
 import {
@@ -91,6 +94,11 @@ async function validOrg(id: string | undefined) {
 function ok(message?: string, link?: string): FormState {
   refresh();
   return okState(message, link);
+}
+
+async function askClientApproval(projectId: string, title: string, actorId: string) {
+  const proj = await db.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true, organizationId: true } });
+  await notify(db, await clientContactIds(db, proj.organizationId), { type: "milestone.approval", title: `Please review: ${title}`, body: proj.name, link: `/portal/projects/${projectId}` }, actorId);
 }
 
 // ── Projects ──
@@ -179,6 +187,8 @@ export async function addMember(projectId: string, _prev: FormState, formData: F
     update: { projectRole: parsed.data.projectRole ?? null },
   });
   await audit(db, { actorId: me.id, action: "project.member_add", entityType: "Project", entityId: projectId, after: parsed.data, ip: await ip() });
+  const proj = await db.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true } });
+  await notify(db, [parsed.data.userId], { type: "project.added", title: `You were added to ${proj.name}`, link: `/portal/projects/${projectId}` }, me.id);
   return ok(`${u.name} added to the team.`);
 }
 
@@ -209,11 +219,13 @@ export async function saveMilestone(projectId: string, milestoneId: string | nul
     const status = before.status === "APPROVED" && d.status !== "DONE" ? "APPROVED" : d.status;
     const after = await db.milestone.update({ where: { id: milestoneId }, data: { ...data, status } });
     await audit(db, { actorId: me.id, action: "milestone.update", entityType: "Milestone", entityId: milestoneId, before, after, ip: await ip() });
+    if (after.status === "AWAITING_APPROVAL" && after.requiresClientApproval && before.status !== "AWAITING_APPROVAL") await askClientApproval(projectId, after.title, me.id);
     return ok("Milestone saved.");
   }
   const status = d.status === "APPROVED" ? "PLANNED" : d.status;
   const m = await db.milestone.create({ data: { ...data, status, projectId } });
   await audit(db, { actorId: me.id, action: "milestone.create", entityType: "Milestone", entityId: m.id, after: m, ip: await ip() });
+  if (m.status === "AWAITING_APPROVAL" && m.requiresClientApproval) await askClientApproval(projectId, m.title, me.id);
   return ok("Milestone added.");
 }
 
@@ -254,10 +266,13 @@ export async function saveTask(projectId: string, taskId: string | null, _prev: 
       if (!before) throw new AuthorizationError();
       const after = await tx.task.update({ where: { id: taskId }, data });
       await audit(tx, { actorId: me.id, action: "task.update", entityType: "Task", entityId: taskId, before, after, ip: await ip() });
+      if (data.assigneeId && data.assigneeId !== before.assigneeId)
+        await notify(tx, [data.assigneeId], { type: "task.assigned", title: `Task assigned to you: ${data.title}`, link: `/portal/projects/${projectId}/tasks/${taskId}` }, me.id);
     } else {
       const t = await tx.task.create({ data: { ...data, projectId } });
       id = t.id;
       await audit(tx, { actorId: me.id, action: "task.create", entityType: "Task", entityId: t.id, after: t, ip: await ip() });
+      await notify(tx, [data.assigneeId], { type: "task.assigned", title: `Task assigned to you: ${data.title}`, link: `/portal/projects/${projectId}/tasks/${t.id}` }, me.id);
     }
     await recomputeProgress(tx, projectId);
   });
@@ -298,6 +313,8 @@ export async function addTaskComment(taskId: string, _prev: FormState, formData:
   if (!parsed.success) return fail(firstError(parsed.error));
   // Task comments are internal; clients use change requests instead.
   await db.taskComment.create({ data: { taskId, authorId: me.id, body: parsed.data.body, visibility: "INTERNAL" } });
+  const task = await db.task.findUniqueOrThrow({ where: { id: taskId }, select: { title: true, assigneeId: true, projectId: true } });
+  await notify(db, [task.assigneeId], { type: "task.comment", title: `${me.name} commented on ${task.title}`, body: parsed.data.body.slice(0, 140), link: `/portal/projects/${task.projectId}/tasks/${taskId}` }, me.id);
   return ok("Comment added.");
 }
 
@@ -309,6 +326,10 @@ export async function postUpdate(projectId: string, _prev: FormState, formData: 
   if (!parsed.success) return fail(firstError(parsed.error));
   const r = await db.progressReport.create({ data: { ...parsed.data, projectId, authorId: me.id } });
   await audit(db, { actorId: me.id, action: "update.post", entityType: "ProgressReport", entityId: r.id, after: r, ip: await ip() });
+  if (r.visibleToClient) {
+    const proj = await db.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true, organizationId: true } });
+    await notify(db, await clientContactIds(db, proj.organizationId), { type: "project.update", title: `New update on ${proj.name}`, body: r.period, link: `/portal/projects/${projectId}` }, me.id);
+  }
   return ok(parsed.data.visibleToClient ? "Update posted. The client can see it." : "Internal update posted.");
 }
 
@@ -317,16 +338,30 @@ export async function addDeliverable(projectId: string, _prev: FormState, formDa
   const parsed = deliverableSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(firstError(parsed.error));
   if (!(await milestoneInProject(projectId, parsed.data.milestoneId))) return fail("That milestone isn't part of this project.");
-  const d = await db.deliverable.create({
-    data: {
-      projectId,
-      title: parsed.data.title,
-      description: parsed.data.description ?? null,
-      url: parsed.data.url ?? null,
-      milestoneId: parsed.data.milestoneId ?? null,
-    },
+  const upload = formData.get("file");
+  const file = upload instanceof File && upload.size > 0 ? upload : null;
+  if (file) {
+    const problem = checkUpload(file);
+    if (problem) return fail(problem);
+  }
+  if (!file && !parsed.data.url) return fail("Attach a file or add a link for the client to review.");
+  const d = await db.$transaction(async (tx) => {
+    const stored = file ? await storeFile(tx, { file, uploadedById: me.id, projectId, visibility: "CLIENT" }) : null;
+    const created = await tx.deliverable.create({
+      data: {
+        projectId,
+        title: parsed.data.title,
+        description: parsed.data.description ?? null,
+        url: parsed.data.url ?? null,
+        milestoneId: parsed.data.milestoneId ?? null,
+        fileId: stored?.id ?? null,
+      },
+    });
+    await audit(tx, { actorId: me.id, action: "deliverable.submit", entityType: "Deliverable", entityId: created.id, after: created, ip: await ip() });
+    return created;
   });
-  await audit(db, { actorId: me.id, action: "deliverable.submit", entityType: "Deliverable", entityId: d.id, after: d, ip: await ip() });
+  const proj = await db.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true, organizationId: true } });
+  await notify(db, await clientContactIds(db, proj.organizationId), { type: "deliverable.submitted", title: `Ready for your review: ${d.title}`, body: proj.name, link: `/portal/projects/${projectId}` }, me.id);
   return ok("Deliverable sent to the client for review.");
 }
 
@@ -340,6 +375,7 @@ export async function respondChangeRequest(changeId: string, _prev: FormState, f
     data: { status: parsed.data.status, response: parsed.data.response ?? null, respondedAt: new Date() },
   });
   await audit(db, { actorId: me.id, action: "change_request.respond", entityType: "ChangeRequest", entityId: changeId, before, after, ip: await ip() });
+  await notify(db, [before.requestedById], { type: "change_request.answered", title: `Z.Dev answered: ${before.title || "your change request"}`, link: `/portal/projects/${before.projectId}` }, me.id);
   return ok("Response saved. The client can see it.");
 }
 
@@ -356,6 +392,8 @@ export async function reviewDeliverable(deliverableId: string, _prev: FormState,
   });
   if (done.count !== 1) return fail("This has already been reviewed.");
   await audit(db, { actorId: me.id, action: approve ? "deliverable.approve" : "deliverable.changes", entityType: "Deliverable", entityId: deliverableId, after: parsed.data, ip: await ip() });
+  const d = await db.deliverable.findUniqueOrThrow({ where: { id: deliverableId }, select: { title: true, projectId: true } });
+  await notify(db, await projectLeadIds(db, d.projectId), { type: "deliverable.reviewed", title: `${me.name} ${approve ? "approved" : "asked for changes to"} ${d.title}`, body: parsed.data.note, link: `/portal/projects/${d.projectId}` }, me.id);
   return ok(approve ? "Approved. Thank you." : "Sent. The team will follow up.");
 }
 
@@ -372,6 +410,8 @@ export async function reviewMilestone(milestoneId: string, _prev: FormState, for
   });
   if (done.count !== 1) return fail("This milestone isn't waiting for your approval.");
   await audit(db, { actorId: me.id, action: approve ? "milestone.approve" : "milestone.changes", entityType: "Milestone", entityId: milestoneId, after: parsed.data, ip: await ip() });
+  const m = await db.milestone.findUniqueOrThrow({ where: { id: milestoneId }, select: { title: true, projectId: true } });
+  await notify(db, await projectLeadIds(db, m.projectId), { type: "milestone.reviewed", title: `${me.name} ${approve ? "approved" : "asked for changes to"} ${m.title}`, body: parsed.data.note, link: `/portal/projects/${m.projectId}` }, me.id);
   return ok(approve ? "Milestone approved. Thank you." : "Sent back to the team with your notes.");
 }
 
@@ -381,6 +421,7 @@ export async function createChangeRequest(projectId: string, _prev: FormState, f
   if (!parsed.success) return fail(firstError(parsed.error));
   const c = await db.changeRequest.create({ data: { ...parsed.data, projectId, requestedById: me.id } });
   await audit(db, { actorId: me.id, action: "change_request.create", entityType: "ChangeRequest", entityId: c.id, after: c, ip: await ip() });
+  await notify(db, await projectLeadIds(db, projectId), { type: "change_request.created", title: `Change request: ${c.title}`, body: me.name, link: `/portal/projects/${projectId}` }, me.id);
   return ok("Request sent. You'll see the team's answer here.");
 }
 
