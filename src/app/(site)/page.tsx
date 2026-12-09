@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CtaBand } from "@/components/site/cta-band";
+import { PortalAccessCard } from "@/components/site/portal-access";
 import { PortfolioCard } from "@/components/site/portfolio-card";
 import { SystemPanel } from "@/components/site/system-panel";
 import { ServiceIcon } from "@/components/service-icon";
@@ -60,6 +61,7 @@ export default async function HomePage() {
                 See our work
               </ButtonLink>
             </div>
+            <PortalAccessCard className="mt-8" />
           </div>
           <SystemPanel />
         </Container>
