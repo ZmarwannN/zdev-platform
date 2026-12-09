@@ -90,6 +90,21 @@ Without email settings, invitation and reset links are shown in the portal for y
 
 If Vercel says "No production deployments found", push any commit to `main` (or use **Deployments → Create Deployment**, branch `main`). Environment variable changes only apply to deployments made after them.
 
+## Can't sign in as owner
+
+Look in the latest deployment's **Build Logs** for the owner line:
+
+- `Owner created: ZDEV-EMP-0001 (you@…)`: sign in with exactly that email (or the ID) and `OWNER_PASSWORD`.
+- `No owner yet; skipping owner setup (missing …)`: the named variables weren't set for **Production**. Add them and redeploy.
+- `Owner account exists: …; skipping`: an owner was made earlier with other details.
+
+To reset the owner login without any local tools:
+
+1. **Settings → Environment Variables**, for **Production**, set `OWNER_RESET` = `yes`, plus `OWNER_EMAIL`, `OWNER_NAME` and a new `OWNER_PASSWORD` (type it without quotes).
+2. **Deployments → ⋯ on the top deployment → Redeploy**.
+3. The build log shows `Owner login reset: ZDEV-EMP-0001 (…)`. Sign in with that email and the new password.
+4. Remove `OWNER_RESET` and `OWNER_PASSWORD`. If `OWNER_RESET` stays, every deploy resets the password and signs the owner out.
+
 ## If the build fails
 
 - `P1001` / "Can't reach database server": a connection string is wrong or has extra spaces. Copy it again from Neon.

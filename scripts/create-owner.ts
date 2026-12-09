@@ -5,6 +5,12 @@
  *
  * With --if-missing (used by the deploy build) it never fails the build: it skips quietly
  * when the OWNER_* variables are not set or an owner already exists.
+ *
+ * Recovery without local tools: set OWNER_RESET=yes together with OWNER_EMAIL, OWNER_NAME and
+ * OWNER_PASSWORD on the host and redeploy. The existing owner's email, name and password are
+ * replaced, the account is re-activated and all its sessions are signed out. Remove OWNER_RESET
+ * and OWNER_PASSWORD afterwards. (Anyone who can edit the host's variables already controls the
+ * database, so this adds no new access.)
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -21,22 +27,48 @@ async function main() {
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const name = process.env.OWNER_NAME?.trim();
   const password = process.env.OWNER_PASSWORD;
-  const owner = await db.user.findFirst({ where: { role: "OWNER" } });
-  if (ifMissing && owner) return console.log("Owner account already exists; skipping. You can remove OWNER_PASSWORD now.");
-  if (ifMissing && (!email || !name || !password)) return console.log("No OWNER_* variables set; skipping owner setup.");
-  if (!email || !name || !password) throw new Error("Set OWNER_EMAIL, OWNER_NAME and OWNER_PASSWORD.");
-  if (owner) throw new Error("An owner account already exists.");
-  const problem = await checkNewPassword(password, { email });
-  if (problem) throw new Error(problem);
-  const passwordHash = await hashPassword(password);
+  const reset = process.env.OWNER_RESET?.trim().toLowerCase() === "yes";
+  const missing = [!email && "OWNER_EMAIL", !name && "OWNER_NAME", !password && "OWNER_PASSWORD"].filter(Boolean);
+  const owner = await db.user.findFirst({ where: { role: "OWNER" }, orderBy: { createdAt: "asc" } });
+
+  if (owner && !reset) {
+    if (ifMissing)
+      return console.log(`Owner account exists: ${owner.publicId} (${owner.email}); skipping. To reset its login, set OWNER_RESET=yes with OWNER_* and redeploy.`);
+    throw new Error("An owner account already exists.");
+  }
+  if (missing.length) {
+    if (ifMissing && !reset) return console.log(`No owner yet; skipping owner setup (missing ${missing.join(", ")}).`);
+    throw new Error(`Set ${missing.join(", ")}.`);
+  }
+  const problem = await checkNewPassword(password!, { email: email! });
+  if (problem) throw new Error(`OWNER_PASSWORD: ${problem}`);
+  const passwordHash = await hashPassword(password!);
+
+  if (owner) {
+    const clash = await db.user.findFirst({ where: { email, NOT: { id: owner.id } }, select: { publicId: true } });
+    if (clash) throw new Error(`OWNER_EMAIL is already used by ${clash.publicId}.`);
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: owner.id }, data: { email, name, passwordHash, status: "ACTIVE" } });
+      await tx.session.deleteMany({ where: { userId: owner.id } });
+      await audit(tx, {
+        actorId: owner.id,
+        action: "owner.reset",
+        entityType: "User",
+        entityId: owner.id,
+        before: { email: owner.email },
+        after: { email },
+      });
+    });
+    return console.log(`Owner login reset: ${owner.publicId} (${email}). Sign in at /login, then remove OWNER_RESET and OWNER_PASSWORD.`);
+  }
 
   const user = await db.$transaction(async (tx) => {
     const publicId = await nextPublicId(tx, "employee");
-    const u = await tx.user.create({ data: { publicId, email, name, role: "OWNER", status: "ACTIVE", passwordHash } });
+    const u = await tx.user.create({ data: { publicId, email: email!, name: name!, role: "OWNER", status: "ACTIVE", passwordHash } });
     await audit(tx, { actorId: u.id, action: "owner.created", entityType: "User", entityId: u.id, after: { publicId, email } });
     return u;
   });
-  console.log(`Owner created: ${user.publicId} (${user.email}). Sign in at /login.`);
+  console.log(`Owner created: ${user.publicId} (${user.email}). Sign in at /login, then remove OWNER_PASSWORD.`);
 }
 
 main()
