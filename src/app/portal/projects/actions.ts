@@ -29,7 +29,9 @@ import {
   taskSchema,
   taskStatusSchema,
   updateSchema,
+  PROJECT_STATUSES,
 } from "@/lib/validation/projects";
+import { z } from "zod";
 
 // Every action re-loads the project and checks the caller's access to it on the
 // server. IDs inside the form (assignee, milestone, member) are checked to
@@ -175,6 +177,69 @@ export async function archiveProject(projectId: string, _prev: FormState, formDa
   await db.project.update({ where: { id: projectId }, data: { archivedAt: new Date() } });
   await audit(db, { actorId: me.id, action: "project.archive", entityType: "Project", entityId: projectId, ip: await ip() });
   redirect("/portal/projects");
+}
+
+export async function restoreProject(projectId: string) {
+  const { me, project } = await gate(projectId, "archive");
+  if (!project.archivedAt) return;
+  await db.project.update({ where: { id: projectId }, data: { archivedAt: null } });
+  await audit(db, { actorId: me.id, action: "project.restore", entityType: "Project", entityId: projectId, ip: await ip() });
+  refresh();
+}
+
+/**
+ * Permanently deletes a project and its work (milestones, tasks, comments, updates,
+ * deliverables, change requests, files). Owner only (projects.delete). Refused while
+ * the project has issued invoices: those are financial records, so archive instead.
+ * Draft invoices are deleted; expenses are kept and unlinked. The ZDEV-PRJ ID is
+ * never reused.
+ */
+export async function deleteProject(projectId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const { me, project } = await gate(projectId, "archive");
+  if (!me.permissions.has("projects.delete")) throw new AuthorizationError();
+  if (String(formData.get("confirmId") ?? "").trim().toUpperCase() !== project.publicId) return fail(`Type ${project.publicId} to confirm.`);
+  const issued = await db.invoice.count({ where: { projectId, status: { not: "DRAFT" } } });
+  if (issued) return fail(`This project has ${issued} issued invoice${issued === 1 ? "" : "s"}. Archive it instead, so the financial records keep their project.`);
+  await db.$transaction(async (tx) => {
+    await tx.invoice.deleteMany({ where: { projectId, status: "DRAFT" } });
+    await tx.deliverable.deleteMany({ where: { projectId } });
+    await tx.file.deleteMany({ where: { projectId } });
+    await tx.project.delete({ where: { id: projectId } });
+    await audit(tx, {
+      actorId: me.id,
+      action: "project.delete",
+      entityType: "Project",
+      entityId: projectId,
+      before: { publicId: project.publicId, name: project.name },
+      ip: await ip(),
+    });
+  });
+  redirect("/portal/projects?deleted=1");
+}
+
+const quickStatusSchema = z.object({ status: z.enum(PROJECT_STATUSES) });
+
+/** Status change from the project list (no full form). */
+export async function setProjectStatus(projectId: string, formData: FormData): Promise<void> {
+  const { me, project } = await gate(projectId, "manage");
+  const parsed = quickStatusSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success || parsed.data.status === project.status) return;
+  await db.project.update({ where: { id: projectId }, data: { status: parsed.data.status } });
+  await audit(db, {
+    actorId: me.id,
+    action: "project.status",
+    entityType: "Project",
+    entityId: projectId,
+    before: { status: project.status },
+    after: parsed.data,
+    ip: await ip(),
+  });
+  refresh();
+}
+
+/** Status change from a task list or board card. Same rules as setTaskStatus. */
+export async function quickTaskStatus(taskId: string, formData: FormData): Promise<void> {
+  await setTaskStatus(taskId, { status: "idle" }, formData);
 }
 
 export async function addMember(projectId: string, _prev: FormState, formData: FormData): Promise<FormState> {

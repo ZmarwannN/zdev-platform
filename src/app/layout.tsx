@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Manrope } from "next/font/google";
+import { RegisterServiceWorker } from "@/components/register-sw";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -12,12 +13,23 @@ export const metadata: Metadata = {
   description:
     "Z.Dev builds websites, web applications, business management systems, dashboards and automation for growing companies.",
   openGraph: { siteName: "Z.Dev", type: "website" },
+  applicationName: "Z.Dev",
+  appleWebApp: { capable: true, title: "Z.Dev", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#111111",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${manrope.variable} ${plexMono.variable}`}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <RegisterServiceWorker />
+      </body>
     </html>
   );
 }

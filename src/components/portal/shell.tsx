@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { Logo, LogoMark } from "@/components/logo";
 import { logout } from "@/lib/auth/actions";
+import { InstallAppButton } from "./install-app";
 import type { NavGroup } from "@/lib/portal-nav";
 import { Icon } from "./icons";
 
@@ -77,6 +78,7 @@ function NavList({ nav, collapsed, onNavigate }: { nav: NavGroup[]; collapsed?: 
 function UserBox({ user, collapsed }: { user: Props["user"]; collapsed?: boolean }) {
   return (
     <div className="border-t border-[#2a2a2a] pt-4">
+      <InstallAppButton collapsed={collapsed} />
       {!collapsed && (
         <Link href="/portal/account" className="block rounded-lg px-3 py-2 hover:bg-[#232323]">
           <span className="block truncate text-sm font-semibold text-paper">{user.name}</span>
