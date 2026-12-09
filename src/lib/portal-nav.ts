@@ -12,8 +12,8 @@ const groups: { label: string; items: Def[] }[] = [
   {
     label: "Work",
     items: [
-      { href: "/portal/projects", label: "Projects", icon: "projects", anyOf: ["projects.manage_all", "projects.view_assigned"], soon: "Phase 4" },
-      { href: "/portal/tasks", label: "My tasks", icon: "tasks", anyOf: ["tasks.update_own"], soon: "Phase 4" },
+      { href: "/portal/projects", label: "Projects", icon: "projects", anyOf: ["projects.manage_all", "projects.view_assigned", "projects.manage_assigned", "client_portal.access"] },
+      { href: "/portal/tasks", label: "My tasks", icon: "tasks", anyOf: ["tasks.update_own"] },
     ],
   },
   {

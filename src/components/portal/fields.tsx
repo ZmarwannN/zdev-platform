@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 export const inputCls =
   "mt-1.5 block min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-base outline-none transition focus:border-ink focus:ring-2 focus:ring-signal/40 sm:text-sm";
 
-type Base = { name: string; label: string; hint?: ReactNode; required?: boolean; className?: string };
+type Base = { name: string; label: string; hint?: ReactNode; required?: boolean; className?: string; /** Makes ids unique when one page has several forms. */ idPrefix?: string };
+const fid = (p: { name: string; idPrefix?: string }) => (p.idPrefix ? `${p.idPrefix}-${p.name}` : p.name);
 
-function Label({ name, label, required }: Pick<Base, "name" | "label" | "required">) {
+function Label({ name, label, required, idPrefix }: Pick<Base, "name" | "label" | "required" | "idPrefix">) {
   return (
-    <label htmlFor={name} className="text-sm font-semibold">
+    <label htmlFor={fid({ name, idPrefix })} className="text-sm font-semibold">
       {label}
       {!required && <span className="font-normal text-graphite"> (optional)</span>}
     </label>
@@ -27,7 +28,7 @@ export function TextField({
   return (
     <div className={p.className}>
       <Label {...p} />
-      <input id={p.name} name={p.name} type={type} required={p.required} placeholder={placeholder} defaultValue={defaultValue ?? ""} className={inputCls} />
+      <input id={fid(p)} name={p.name} type={type} required={p.required} placeholder={placeholder} defaultValue={defaultValue ?? ""} className={inputCls} />
       <Hint>{p.hint}</Hint>
     </div>
   );
@@ -37,7 +38,7 @@ export function TextArea({ defaultValue, rows = 4, placeholder, ...p }: Base & {
   return (
     <div className={p.className}>
       <Label {...p} />
-      <textarea id={p.name} name={p.name} rows={rows} required={p.required} placeholder={placeholder} defaultValue={defaultValue ?? ""} className={`${inputCls} resize-y`} />
+      <textarea id={fid(p)} name={p.name} rows={rows} required={p.required} placeholder={placeholder} defaultValue={defaultValue ?? ""} className={`${inputCls} resize-y`} />
       <Hint>{p.hint}</Hint>
     </div>
   );
@@ -51,7 +52,7 @@ export function SelectField({
   return (
     <div className={p.className}>
       <Label {...p} />
-      <select id={p.name} name={p.name} required={p.required} defaultValue={defaultValue ?? ""} className={inputCls}>
+      <select id={fid(p)} name={p.name} required={p.required} defaultValue={defaultValue ?? ""} className={inputCls}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

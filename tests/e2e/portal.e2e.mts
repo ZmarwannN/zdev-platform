@@ -136,7 +136,7 @@ async function run(browser: Browser) {
     await owner.getByText("Deactivate account").click();
     await owner.check("input[name=confirm]");
     await owner.getByRole("button", { name: "Deactivate", exact: true }).click();
-    await owner.getByText("Account deactivated").waitFor();
+    await owner.getByRole("button", { name: "Reactivate account" }).waitFor();
     // The cookie is still there, so the server-side session check redirects while streaming.
     await invitee.goto(`${BASE}/portal`);
     await invitee.waitForURL(/\/login/);
@@ -163,6 +163,103 @@ async function run(browser: Browser) {
       await f.getByText("If an active account uses that email").waitFor();
     }
   });
+
+  // ── Phase 4: projects, tasks, milestones, client portal ──
+  // Uses E2E-DEV (developer) and E2E-CLI (client contact at "E2E Client Co").
+  const projectName = `E2E Project ${stamp}`;
+  let projectUrl = "";
+  await step("owner creates a project for the client and gets a ZDEV-PRJ ID", async () => {
+    await owner.goto(`${BASE}/portal/projects/new`);
+    await owner.fill("#name", projectName);
+    await owner.fill("#description", "Browser-test project.");
+    await owner.selectOption("#organizationId", { label: "E2E Client Co" });
+    await owner.fill("#budget", "5000");
+    await Promise.all([owner.waitForURL(/\/portal\/projects\/[0-9a-f-]{36}\?created=1/), owner.getByRole("button", { name: "Create project" }).click()]);
+    projectUrl = new URL(owner.url()).pathname;
+    assert.match(await owner.locator("#main").innerText(), /ZDEV-PRJ-\d{4}/);
+  });
+  await step("owner adds the developer to the team", async () => {
+    await owner.goto(`${BASE}${projectUrl}/settings`);
+    await owner.selectOption("#userId", { label: "E2E Developer · Developer" });
+    await owner.fill("#projectRole", "Frontend");
+    await owner.getByRole("button", { name: "Add to team" }).click();
+    await owner.getByText("added to the team").waitFor();
+  });
+  await step("owner adds a milestone that needs client approval and marks it ready", async () => {
+    await owner.goto(`${BASE}${projectUrl}`);
+    await owner.locator("summary", { hasText: "Add milestone" }).click();
+    await owner.fill("#new-m-title", "Design sign-off");
+    await owner.selectOption("#new-m-status", "AWAITING_APPROVAL");
+    await owner.locator("details[open] input[name=requiresClientApproval]").check();
+    await owner.getByRole("button", { name: "Add milestone" }).click();
+    await owner.getByText("Milestone added").waitFor();
+  });
+  await step("owner posts a client update and an internal one", async () => {
+    await owner.fill("#u-period", "Week 1");
+    await owner.fill("#u-summary", "Kick-off done, designs under way.");
+    await owner.getByRole("button", { name: "Post update" }).click();
+    await owner.getByText("The client can see it").waitFor();
+    await owner.reload();
+    await owner.fill("#u-period", "Internal note");
+    await owner.fill("#u-summary", "Budget looks tight, keep an eye on scope.");
+    await owner.locator("input[name=visibleToClient]").uncheck();
+    await owner.getByRole("button", { name: "Post update" }).click();
+    await owner.getByText("Internal update posted").waitFor();
+  });
+  await step("owner creates a task for the developer", async () => {
+    await owner.goto(`${BASE}${projectUrl}/tasks`);
+    await owner.locator("summary", { hasText: "Add task" }).click();
+    await owner.fill("#new-title", "Build the hero section");
+    await owner.selectOption("#new-assigneeId", { label: "E2E Developer" });
+    await Promise.all([owner.waitForURL(/\/tasks\/[0-9a-f-]{36}\?created=1/), owner.getByRole("button", { name: "Create task" }).click()]);
+    await owner.goto(`${BASE}${projectUrl}/tasks`);
+    await owner.getByText("Build the hero section").waitFor();
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/task-board.png`, fullPage: true });
+  });
+  const devPage = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await step("developer finds the task in My tasks and moves it to done", async () => {
+    await signIn(devPage, "E2E-DEV", process.env.E2E_MEMBER_PASSWORD!);
+    await devPage.goto(`${BASE}/portal/tasks`);
+    await devPage.getByText("Build the hero section").click();
+    await devPage.selectOption("#status", "DONE");
+    await devPage.getByRole("button", { name: "Update status" }).click();
+    await devPage.getByText("Status updated").waitFor();
+    assert.equal(await refused(devPage, `${projectUrl}/settings`), true, "developer opened project settings");
+    await devPage.goto(`${BASE}${projectUrl}`);
+    assert.ok(!(await devPage.locator("#main").innerText()).includes("5,000"), "developer sees the budget figure");
+  });
+  const clientPage = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await step("client sees the project with client-safe details only", async () => {
+    await signIn(clientPage, "E2E-CLI", process.env.E2E_MEMBER_PASSWORD!);
+    await clientPage.getByText("waiting for your review").first().waitFor();
+    await clientPage.getByText(projectName).click();
+    await clientPage.getByText("Kick-off done").waitFor();
+    const text = await clientPage.locator("#main").innerText();
+    for (const hidden of ["Budget looks tight", "Build the hero section", "5,000", "Settings"]) assert.ok(!text.includes(hidden), `client sees ${hidden}`);
+    assert.equal(await refused(clientPage, `${projectUrl}/tasks`), true, "client opened the task board");
+    await clientPage.goto(`${BASE}${projectUrl}`);
+  });
+  await step("client approves the milestone and requests a change", async () => {
+    const m = clientPage.locator("li", { hasText: "Design sign-off" });
+    await m.getByLabel("Approve").check();
+    await m.getByRole("button", { name: "Send decision" }).click();
+    await m.getByText("Approved", { exact: true }).waitFor();
+    await clientPage.fill("#cr-title", "Darker orange");
+    await clientPage.fill("#cr-description", "Please try a slightly darker orange on buttons.");
+    await clientPage.getByRole("button", { name: "Send request" }).click();
+    await clientPage.getByText("Request sent").waitFor();
+    if (SHOTS) await clientPage.screenshot({ path: `${SHOTS}/client-project.png`, fullPage: true });
+  });
+  await step("owner sees the approval and the change request, at 100% progress", async () => {
+    await owner.goto(`${BASE}${projectUrl}`);
+    const text = await owner.locator("#main").innerText();
+    assert.match(text, /Approved/);
+    assert.match(text, /Darker orange/);
+    assert.match(text, /100%/);
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-project.png`, fullPage: true });
+  });
+  await devPage.context().close();
+  await clientPage.context().close();
 
   for (const [label, id] of [["developer", "E2E-DEV"], ["client", "E2E-CLI"]] as const) {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();

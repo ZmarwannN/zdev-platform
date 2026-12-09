@@ -15,7 +15,12 @@ in one Next.js + PostgreSQL application. See [docs/ARCHITECTURE.md](docs/ARCHITE
   gets a one-time 7-day link to set their own password. Owner-issued and
   self-service password reset links (1 hour), deactivate/reactivate (IDs are
   kept and never reused), and per-person permission exceptions.
-- Next: Phase 4: projects, tasks, milestones and the client portal.
+- **Phase 4:** projects (`ZDEV-PRJ-…`) with a lead, team members, milestones,
+  a task board, internal task comments, progress updates (client-visible or
+  internal), deliverables sent for review, and change requests. Clients see
+  only their company's projects, approve milestones and deliverables, and
+  request changes. Progress follows the task board. "My tasks" for the team.
+- Next: Phase 5: finance, files, notifications and reports.
 
 ### Email
 

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Badge, PageBody, PageHeader, Panel } from "@/components/portal/page";
 import { ButtonLink } from "@/components/ui";
-import { requireUser } from "@/lib/auth/dal";
+import { type CurrentUser, requireUser } from "@/lib/auth/dal";
+import { projectScope } from "@/lib/projects/access";
+import { getActor } from "@/lib/projects/load";
+import { ProgressBar, ProjectStatusBadge } from "./projects/ui";
 import { formatMoney, getCompanyStats, getSetupChecklist } from "@/lib/dashboard";
 import { db } from "@/lib/db";
 
@@ -97,15 +100,15 @@ async function OwnerDashboard({ name }: { name: string }) {
               <ul className="space-y-2 text-sm">
                 {s.upcoming.map((m) => (
                   <li key={m.id} className="flex justify-between gap-3">
-                    <span>
+                    <Link href={`/portal/projects/${m.projectId}`} className="hover:text-signal-ink">
                       {m.title} <span className="font-mono text-xs text-graphite">{m.project.publicId}</span>
-                    </span>
+                    </Link>
                     <span className="text-graphite">{m.dueDate?.toLocaleDateString("en-GB")}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-graphite">No milestones due. Projects arrive in Phase 4.</p>
+              <p className="text-sm text-graphite">No milestones due in the next two weeks.</p>
             )}
           </Panel>
         </div>
@@ -114,26 +117,37 @@ async function OwnerDashboard({ name }: { name: string }) {
   );
 }
 
-async function MemberDashboard({ id, name }: { id: string; name: string }) {
-  const tasks = await db.task.findMany({
-    where: { assigneeId: id, status: { not: "DONE" } },
-    orderBy: [{ dueDate: "asc" }],
-    take: 10,
-    include: { project: { select: { name: true } } },
-  });
+async function MemberDashboard({ user }: { user: CurrentUser }) {
+  const scope = projectScope(user);
+  const [tasks, projects] = await Promise.all([
+    db.task.findMany({
+      where: { assigneeId: user.id, status: { not: "DONE" }, project: { AND: [scope, { archivedAt: null }] } },
+      orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }],
+      take: 8,
+      include: { project: { select: { id: true, name: true } } },
+    }),
+    db.project.findMany({
+      where: { AND: [scope, { archivedAt: null, status: { notIn: ["COMPLETED", "CANCELLED"] } }] },
+      orderBy: { dueDate: { sort: "asc", nulls: "last" } },
+      take: 6,
+      select: { id: true, name: true, publicId: true, progress: true, dueDate: true },
+    }),
+  ]);
   return (
     <>
-      <PageHeader title={`Welcome, ${name.split(" ")[0]}`} description="Your assigned work across Z.Dev projects." />
-      <div className="mt-6">
-        <Panel title="My open tasks">
+      <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description="Your assigned work across Z.Dev projects." />
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Panel title="My open tasks" actions={<Link href="/portal/tasks" className="text-xs font-semibold hover:text-signal-ink">View all</Link>}>
           {tasks.length ? (
-            <ul className="divide-y divide-line">
+            <ul className="-my-1 divide-y divide-line">
               {tasks.map((t) => (
-                <li key={t.id} className="flex justify-between gap-3 py-2.5 text-sm">
-                  <span>
-                    {t.title} <span className="text-graphite">· {t.project.name}</span>
-                  </span>
-                  <span className="text-graphite">{t.dueDate?.toLocaleDateString("en-GB") ?? "No due date"}</span>
+                <li key={t.id}>
+                  <Link href={`/portal/projects/${t.project.id}/tasks/${t.id}`} className="flex justify-between gap-3 py-2.5 text-sm hover:text-signal-ink">
+                    <span>
+                      {t.title} <span className="text-graphite">· {t.project.name}</span>
+                    </span>
+                    <span className="shrink-0 text-graphite">{t.dueDate?.toLocaleDateString("en-GB") ?? "No due date"}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -141,6 +155,86 @@ async function MemberDashboard({ id, name }: { id: string; name: string }) {
             <p className="text-sm text-graphite">Nothing assigned to you yet.</p>
           )}
         </Panel>
+        <Panel title="My projects" actions={<Link href="/portal/projects" className="text-xs font-semibold hover:text-signal-ink">View all</Link>}>
+          {projects.length ? (
+            <ul className="space-y-4">
+              {projects.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/portal/projects/${p.id}`} className="block hover:text-signal-ink">
+                    <span className="text-sm font-semibold">{p.name}</span>
+                    <span className="ml-2 font-mono text-xs text-graphite">{p.publicId}</span>
+                  </Link>
+                  <div className="mt-1.5"><ProgressBar value={p.progress} /></div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-graphite">You&apos;re not on any active project yet.</p>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+async function ClientDashboard({ user }: { user: CurrentUser }) {
+  const actor = await getActor(user);
+  const projects = await db.project.findMany({
+    where: projectScope(actor),
+    orderBy: [{ status: "asc" }, { dueDate: { sort: "asc", nulls: "last" } }],
+    select: {
+      id: true,
+      name: true,
+      publicId: true,
+      status: true,
+      progress: true,
+      dueDate: true,
+      _count: {
+        select: {
+          deliverables: { where: { status: "SUBMITTED" } },
+          milestones: { where: { status: "AWAITING_APPROVAL", requiresClientApproval: true } },
+        },
+      },
+    },
+  });
+  const waiting = projects.reduce((n, p) => n + p._count.deliverables + p._count.milestones, 0);
+  return (
+    <>
+      <PageHeader eyebrow="Client portal" title={`Welcome, ${user.name.split(" ")[0]}`} description="Follow your projects, approve work and request changes." />
+      {waiting > 0 && (
+        <p role="status" className="mt-6 rounded-lg border border-signal/40 bg-signal-soft px-4 py-3 text-sm font-semibold text-signal-ink">
+          {waiting} item{waiting === 1 ? " is" : "s are"} waiting for your review.
+        </p>
+      )}
+      <div className="mt-6">
+        {projects.length ? (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {projects.map((p) => {
+              const n = p._count.deliverables + p._count.milestones;
+              return (
+                <li key={p.id}>
+                  <Link href={`/portal/projects/${p.id}`} className="block rounded-card border border-line bg-surface p-5 transition hover:border-ink">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-mono text-xs text-graphite">{p.publicId}</span>
+                      <ProjectStatusBadge status={p.status} />
+                    </div>
+                    <p className="mt-2 font-display text-lg font-bold">{p.name}</p>
+                    <div className="mt-4"><ProgressBar value={p.progress} /></div>
+                    <p className="mt-3 text-xs text-graphite">
+                      Due {p.dueDate?.toLocaleDateString("en-GB") ?? "to be agreed"}
+                      {n > 0 && <span className="font-semibold text-signal-ink"> · {n} to review</span>}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <Panel>
+            <p className="text-sm text-graphite">When Z.Dev starts work for you, your projects appear here.</p>
+            <ButtonLink href="/" variant="outline" className="mt-4">Back to website</ButtonLink>
+          </Panel>
+        )}
       </div>
     </>
   );
@@ -153,13 +247,9 @@ export default async function DashboardPage() {
       {user.permissions.has("dashboard.company") ? (
         <OwnerDashboard name={user.name} />
       ) : user.role === "CLIENT" ? (
-        <>
-          <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description="Your project portal." />
-          <p className="mt-6 text-sm text-graphite">Your projects, milestones and invoices will appear here.</p>
-          <ButtonLink href="/" variant="outline" className="mt-4">Back to website</ButtonLink>
-        </>
+        <ClientDashboard user={user} />
       ) : (
-        <MemberDashboard id={user.id} name={user.name} />
+        <MemberDashboard user={user} />
       )}
     </PageBody>
   );
