@@ -22,7 +22,11 @@ export function formatPublicId(prefix: string, value: number) {
  * Call it inside the same transaction that creates the record.
  */
 export async function nextPublicId(tx: Tx, kind: IdKind): Promise<string> {
-  const prefix = ID_PREFIXES[kind];
+  return nextIdForPrefix(tx, ID_PREFIXES[kind]);
+}
+
+/** Lower-level form, also used by tests with their own prefixes. */
+export async function nextIdForPrefix(tx: Tx, prefix: string): Promise<string> {
   const rows = await tx.$queryRaw<{ lastValue: number }[]>`
     INSERT INTO "IdSequence" ("prefix", "lastValue", "updatedAt")
     VALUES (${prefix}, 1, NOW())

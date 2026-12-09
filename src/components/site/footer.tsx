@@ -53,6 +53,11 @@ export async function Footer() {
                 Send a project inquiry
               </Link>
             </li>
+            <li>
+              <Link href="/login" className="hover:text-paper">
+                Team and client sign-in
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
