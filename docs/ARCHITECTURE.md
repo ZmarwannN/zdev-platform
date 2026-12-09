@@ -29,6 +29,15 @@ https://claude.ai/artifact/Pxu81tpHZVTvs3PrZLZs65
   Pages call `requirePagePermission()` (404 when refused); every server action
   calls `authorize()` before touching data. `proxy.ts` only does an optimistic
   cookie check.
+- **Accounts** (`src/lib/accounts/tokens-store.ts`, `src/app/portal/people`):
+  an invitation creates the `User` (status `INVITED`) and its public ID in one
+  transaction, plus a hashed single-use token. Accepting it sets the first
+  password and activates the account; resending revokes older links. Reset
+  tokens last 1 hour, are single use, and a completed reset revokes every
+  session. Self-service reset requests answer identically for every email and
+  do the lookup after the response. Managing an account needs
+  `employees.manage` (staff) or `clients.manage` (clients); nobody manages the
+  owner account through these actions.
 - **Audit log**: `audit()` records sign-ins (and failures), sign-outs, password
   changes and every content/settings change with before/after values.
 

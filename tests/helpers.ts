@@ -14,5 +14,8 @@ export async function makeUser(role: Role, status: "ACTIVE" | "INVITED" | "DEACT
 }
 
 export async function cleanupTestUsers() {
+  const test = { publicId: { startsWith: "TEST-" } };
+  await testDb.invitation.deleteMany({ where: { OR: [{ invitedBy: test }, { user: test }] } });
+  await testDb.auditLog.deleteMany({ where: { OR: [{ actor: test }, { entityType: "User", entityId: { in: (await testDb.user.findMany({ where: test, select: { id: true } })).map((u) => u.id) } }] } });
   await testDb.user.deleteMany({ where: { publicId: { startsWith: "TEST-" } } });
 }

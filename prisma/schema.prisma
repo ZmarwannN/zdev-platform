@@ -42,6 +42,7 @@ model User {
   resetTokens         PasswordResetToken[]
   permissionOverrides PermissionOverride[]
   invitationsSent     Invitation[]         @relation("InvitedBy")
+  invitations         Invitation[]         @relation("InvitedUser")
   employeeProfile     EmployeeProfile?
   clientContact       ClientContact?
   managedProjects     Project[]            @relation("ProjectManager")
@@ -75,18 +76,24 @@ model Session {
   @@index([userId])
 }
 
+// One-time link that lets an invited account set its first password.
+// The account (and its ZDEV ID) exists from the moment of the invitation.
 model Invitation {
   id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
   email       String
   role        Role
   tokenHash   String    @unique
   expiresAt   DateTime
   invitedById String    @db.Uuid
   acceptedAt  DateTime?
+  revokedAt   DateTime?
   createdAt   DateTime  @default(now())
+  user        User      @relation("InvitedUser", fields: [userId], references: [id], onDelete: Cascade)
   invitedBy   User      @relation("InvitedBy", fields: [invitedById], references: [id])
 
   @@index([email])
+  @@index([userId])
 }
 
 model PasswordResetToken {
@@ -97,6 +104,8 @@ model PasswordResetToken {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // Per-user exceptions to the role defaults in src/lib/auth/permissions.ts

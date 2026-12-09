@@ -53,7 +53,7 @@ async function run(browser: Browser) {
     if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-dashboard.png`, fullPage: true });
   });
   await step("owner can open audit log, settings and content", async () => {
-    for (const p of ["/portal/audit", "/portal/settings", "/portal/content/portfolio", "/portal/inquiries"])
+    for (const p of ["/portal/audit", "/portal/settings", "/portal/content/portfolio", "/portal/inquiries", "/portal/team", "/portal/clients"])
       assert.equal(await refused(owner, p), false, p);
   });
   await step("owner creates a portfolio project and it appears on the public site", async () => {
@@ -77,18 +77,105 @@ async function run(browser: Browser) {
     assert.equal(await owner.getByText("E2E Showcase Project").count(), 0);
   });
 
+  // ── Phase 3: invitations, IDs, reset links, deactivation ──
+  // Creates real accounts with the next ZDEV IDs (a local or staging database only).
+  const stamp = Date.now();
+  const devEmail = `e2e-invitee-${stamp}@example.test`;
+  const PW1 = "e2e first passphrase 2026";
+  const PW2 = "e2e second passphrase 2026";
+  let inviteLink = "";
+  await step("owner invites a developer and gets a one-time link", async () => {
+    await owner.goto(`${BASE}/portal/team/new`);
+    await owner.fill("#email", devEmail);
+    await owner.fill("#name", "E2E Invitee");
+    await owner.fill("#skills", "TypeScript, Testing");
+    await owner.getByRole("button", { name: "Create account and invite" }).click();
+    inviteLink = (await owner.getByTestId("one-time-link").innerText()).trim();
+    assert.match(inviteLink, /\/invite\/[\w-]{40,}$/);
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-invite.png`, fullPage: true });
+  });
+  const invitee = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  let empId = "";
+  await step("invitee sees their ZDEV-EMP ID, sets a password and lands in the portal", async () => {
+    await invitee.goto(inviteLink);
+    empId = (await invitee.getByTestId("invite-public-id").innerText()).trim();
+    assert.match(empId, /^ZDEV-EMP-\d{4}$/);
+    if (SHOTS) await invitee.screenshot({ path: `${SHOTS}/invite-accept.png`, fullPage: true });
+    await invitee.fill("#password", PW1);
+    await invitee.fill("#confirm", PW1);
+    await Promise.all([invitee.waitForURL(/\/portal/), invitee.getByRole("button", { name: "Set password and sign in" }).click()]);
+    assert.equal(await refused(invitee, "/portal/team"), true, "new developer can open Team");
+  });
+  await step("the invite link can't be used twice", async () => {
+    const other = await (await browser.newContext()).newPage();
+    await other.goto(inviteLink);
+    await other.getByText("already been used").waitFor();
+  });
+  let resetLink = "";
+  await step("owner sees them on the Team page and creates a reset link", async () => {
+    await owner.goto(`${BASE}/portal/team`);
+    await owner.getByText(empId).waitFor();
+    await owner.locator("tr", { hasText: empId }).getByRole("link").click();
+    await owner.getByRole("button", { name: "Create password reset link" }).click();
+    resetLink = (await owner.getByTestId("one-time-link").innerText()).trim();
+    assert.match(resetLink, /\/reset-password\//);
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-person.png`, fullPage: true });
+  });
+  await step("reset link changes the password and signs out their sessions", async () => {
+    const r = await (await browser.newContext()).newPage();
+    await r.goto(resetLink);
+    await r.fill("#password", PW2);
+    await r.fill("#confirm", PW2);
+    await Promise.all([r.waitForURL(/\/login\?reset=1/), r.getByRole("button", { name: "Save new password" }).click()]);
+    // The cookie is still there, so the server-side session check redirects while streaming.
+    await invitee.goto(`${BASE}/portal`);
+    await invitee.waitForURL(/\/login/);
+    await signIn(invitee, empId, PW2);
+  });
+  await step("owner deactivates them and they are signed out at once", async () => {
+    await owner.getByText("Deactivate account").click();
+    await owner.check("input[name=confirm]");
+    await owner.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await owner.getByText("Account deactivated").waitFor();
+    // The cookie is still there, so the server-side session check redirects while streaming.
+    await invitee.goto(`${BASE}/portal`);
+    await invitee.waitForURL(/\/login/);
+  });
+  await step("owner invites a client with a new company", async () => {
+    await owner.goto(`${BASE}/portal/clients/new`);
+    await owner.fill("#companyName", `E2E Company ${stamp}`);
+    await owner.fill("#name", "E2E Client Contact");
+    await owner.fill("#email", `e2e-client-${stamp}@example.test`);
+    await owner.getByRole("button", { name: "Create account and invite" }).click();
+    const link = (await owner.getByTestId("one-time-link").innerText()).trim();
+    const c = await (await browser.newContext()).newPage();
+    await c.goto(link);
+    assert.match(await c.getByTestId("invite-public-id").innerText(), /^ZDEV-CLI-\d{4}$/);
+    await owner.goto(`${BASE}/portal/clients`);
+    await owner.getByText(`E2E Company ${stamp}`).waitFor();
+  });
+  await step("forgot-password gives the same answer for any email", async () => {
+    const f = await (await browser.newContext()).newPage();
+    for (const e of [devEmail, `nobody-${stamp}@example.test`]) {
+      await f.goto(`${BASE}/forgot-password`);
+      await f.fill("#email", e);
+      await f.getByRole("button", { name: "Send reset link" }).click();
+      await f.getByText("If an active account uses that email").waitFor();
+    }
+  });
+
   for (const [label, id] of [["developer", "E2E-DEV"], ["client", "E2E-CLI"]] as const) {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     await step(`${label} signs in and is refused owner pages`, async () => {
       await signIn(page, id, process.env.E2E_MEMBER_PASSWORD!);
-      for (const p of ["/portal/audit", "/portal/settings", "/portal/content/portfolio", "/portal/content/founder", "/portal/inquiries"])
+      for (const p of ["/portal/audit", "/portal/settings", "/portal/content/portfolio", "/portal/content/founder", "/portal/inquiries", "/portal/team", "/portal/clients", "/portal/team/new"])
         assert.equal(await refused(page, p), true, `${label} ${p}`);
     });
     await step(`${label} navigation hides owner sections`, async () => {
       await page.goto(`${BASE}/portal`);
       await page.getByRole("button", { name: "Open menu" }).click();
       const nav = await page.locator("#portal-drawer").innerText();
-      for (const hidden of ["Audit log", "Company settings", "Portfolio", "Inquiries"]) assert.ok(!nav.includes(hidden), `${label} sees ${hidden}`);
+      for (const hidden of ["Audit log", "Company settings", "Portfolio", "Inquiries", "Team", "Clients"]) assert.ok(!nav.includes(hidden), `${label} sees ${hidden}`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${label}-mobile-menu.png` });
     });
     await step(`${label} signs out and loses access`, async () => {
