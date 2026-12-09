@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { projectFormData } from "@/lib/projects/form-data";
 import { loadProjectAccess } from "@/lib/projects/load";
-import { addMember, archiveProject, removeMember, updateProject } from "../../actions";
+import { addMember, archiveProject, deleteProject, removeMember, restoreProject, updateProject } from "../../actions";
 import { ProjectFields } from "../../project-fields";
 import { projectTabs, ProjectHeader } from "../../ui";
 
@@ -73,7 +73,18 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
             )}
             <p className="mt-3 text-xs text-graphite">Removing someone unassigns their open tasks.</p>
           </Panel>
-          {access.archive && (
+          {access.archive && p.archivedAt && (
+            <div className="rounded-card border border-line bg-surface p-5">
+              <p className="text-sm font-semibold">This project is archived.</p>
+              <p className="mt-1 text-sm text-graphite">It is hidden from the team and the client.</p>
+              <form action={restoreProject.bind(null, id)} className="mt-3">
+                <button type="submit" className="min-h-10 rounded-lg border border-ink px-4 text-sm font-semibold hover:bg-ink hover:text-paper">
+                  Restore project
+                </button>
+              </form>
+            </div>
+          )}
+          {access.archive && !p.archivedAt && (
             <details className="rounded-card border border-line bg-surface p-5">
               <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Archive project</summary>
               <ActionForm action={archiveProject.bind(null, id)} submitLabel="Archive project" variant="outline" className="mt-4">
@@ -81,6 +92,17 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
                   <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
                   <span>Hide it from the team and the client. Nothing is deleted and its ID stays reserved.</span>
                 </label>
+              </ActionForm>
+            </details>
+          )}
+          {access.archive && me.permissions.has("projects.delete") && (
+            <details className="rounded-card border border-[#e8c4b4] bg-surface p-5">
+              <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Delete project permanently</summary>
+              <ActionForm action={deleteProject.bind(null, id)} submitLabel="Delete forever" variant="outline" className="mt-4">
+                <p className="text-sm text-graphite">
+                  Deletes the project with its milestones, tasks, comments, updates, deliverables and files. Draft invoices are deleted; expenses are kept. Projects with issued invoices can only be archived. This can&apos;t be undone, and {p.publicId} is never reused.
+                </p>
+                <TextField name="confirmId" label={`Type ${p.publicId} to confirm`} placeholder={p.publicId} required />
               </ActionForm>
             </details>
           )}
