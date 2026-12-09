@@ -11,7 +11,7 @@ export async function notify(db: Db, userIds: (string | null | undefined)[], not
   const ids = [...new Set(userIds.filter((u): u is string => !!u && u !== actorId))];
   if (!ids.length) return;
   // Deactivated accounts don't collect notifications.
-  const active = await db.user.findMany({ where: { id: { in: ids }, status: { not: "DEACTIVATED" } }, select: { id: true } });
+  const active = await db.user.findMany({ where: { id: { in: ids }, status: { not: "DEACTIVATED" }, isAi: false }, select: { id: true } });
   if (!active.length) return;
   await db.notification.createMany({
     data: active.map((u) => ({ userId: u.id, type: note.type, title: note.title.slice(0, 200), body: note.body?.slice(0, 500) ?? null, link: note.link ?? null })),

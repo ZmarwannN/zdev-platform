@@ -12,6 +12,9 @@ import { saveTask } from "../../actions";
 import { TaskFields } from "../../task-fields";
 import { projectTabs, ProjectHeader } from "../../ui";
 
+// New tasks assigned to the AI teammate start work after the response; give it time.
+export const maxDuration = 300;
+
 export default async function TaskBoardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mine?: string }> }) {
   const me = await requireUser();
   const { id } = await params;
