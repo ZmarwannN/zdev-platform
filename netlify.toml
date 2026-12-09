@@ -1,0 +1,9 @@
+# Netlify picks up Next.js automatically (OpenNext adapter). This build command also
+# applies migrations, seeds starter content (insert-only) and creates the first owner
+# from OWNER_* environment variables when none exists. See DEPLOY.md.
+[build]
+  command = "npm run build:deploy"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

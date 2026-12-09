@@ -3,7 +3,7 @@
  *   OWNER_EMAIL=you@zdev.io OWNER_NAME="Your Name" OWNER_PASSWORD='…' npm run owner:create
  * Refuses to run if an owner already exists.
  *
- * With --if-missing (used by the Vercel build) it never fails the build: it skips quietly
+ * With --if-missing (used by the deploy build) it never fails the build: it skips quietly
  * when the OWNER_* variables are not set or an owner already exists.
  */
 import "dotenv/config";

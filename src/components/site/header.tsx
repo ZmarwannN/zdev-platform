@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Logo } from "@/components/logo";
 
 const nav = [
@@ -12,10 +12,37 @@ const nav = [
   { href: "/founder", label: "Founder" },
 ];
 
-export function Header() {
+const linkClass = (active: boolean) =>
+  `rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink ${active ? "text-ink" : "text-graphite"}`;
+
+// The pathname is request data. Reading it inside its own Suspense boundary keeps routes
+// with dynamic params (e.g. /portfolio/[slug]) renderable at runtime under Cache Components.
+function ActiveNavLink({ href, label }: { href: string; label: string }) {
   const pathname = usePathname();
+  const active = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link href={href} aria-current={active ? "page" : undefined} className={linkClass(active)}>
+      {label}
+    </Link>
+  );
+}
+
+function NavLink(item: { href: string; label: string }) {
+  return (
+    <Suspense
+      fallback={
+        <Link href={item.href} className={linkClass(false)}>
+          {item.label}
+        </Link>
+      }
+    >
+      <ActiveNavLink {...item} />
+    </Suspense>
+  );
+}
+
+export function Header() {
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur">
@@ -25,16 +52,7 @@ export function Header() {
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              className={`rounded-md px-3 py-2 text-sm font-medium transition hover:text-ink ${
-                isActive(item.href) ? "text-ink" : "text-graphite"
-              }`}
-            >
-              {item.label}
-            </Link>
+            <NavLink key={item.href} {...item} />
           ))}
           <Link
             href="/contact"
