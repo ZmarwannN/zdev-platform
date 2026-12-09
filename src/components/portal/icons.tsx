@@ -18,6 +18,10 @@ const d: Record<string, string> = {
   close: "M6 6l12 12M18 6L6 18",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
   logout: "M9 21H5V3h4M16 17l5-5-5-5M21 12H9",
+  bell: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0",
+  invoice: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
+  reports: "M4 20V10M10 20V4M16 20v-8M22 20H2",
+  file: "M14 3H6v18h12V7zM14 3v4h4",
 };
 
 export type IconName = keyof typeof d;

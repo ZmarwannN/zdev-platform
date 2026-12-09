@@ -436,8 +436,11 @@ model Invoice {
   issueDate      DateTime?
   dueDate        DateTime?
   currency       String             @default("USD")
-  total          Int                @default(0) // minor units
+  total          Int                @default(0) // minor units, items + tax, kept in sync on save
+  taxRateBp      Int                @default(0) // tax in basis points (1500 = 15%)
   notes          String?
+  sentAt         DateTime?
+  voidedAt       DateTime?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   organization   ClientOrganization @relation(fields: [organizationId], references: [id])
@@ -465,7 +468,9 @@ model Payment {
   reference String?
   paidAt    DateTime
   createdAt DateTime @default(now())
-  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([paidAt])
 }
 
 model Expense {
@@ -478,6 +483,8 @@ model Expense {
   spentAt     DateTime
   createdAt   DateTime @default(now())
   project     Project? @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
 }
 
 // ───────────── Files and messages ─────────────
@@ -500,8 +507,17 @@ model File {
   nextVersion       File?         @relation("FileVersions")
   deliverables      Deliverable[]
   proposals         Proposal[]
+  blob              FileBlob?
 
   @@index([projectId])
+}
+
+// File bytes for the built-in "db" storage driver (storageKey "db:<file id>").
+// Fine for a small company's documents; swap to object storage (R2/S3) when volume grows.
+model FileBlob {
+  fileId String @id @db.Uuid
+  data   Bytes
+  file   File   @relation(fields: [fileId], references: [id], onDelete: Cascade)
 }
 
 model Thread {

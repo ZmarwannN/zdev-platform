@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   serverExternalPackages: ["@node-rs/argon2"],
   poweredByHeader: false,
+  experimental: {
+    // File uploads (4 MB max, see src/lib/files/policy.ts) plus form overhead.
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

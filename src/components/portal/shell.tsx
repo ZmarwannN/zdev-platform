@@ -52,8 +52,17 @@ function NavList({ nav, collapsed, onNavigate }: { nav: NavGroup[]; collapsed?: 
                       active(i.href) ? "bg-paper text-ink" : "text-[#d6d6d0] hover:bg-[#232323] hover:text-paper"
                     }`}
                   >
-                    <Icon name={i.icon} className="size-5 shrink-0" />
-                    {!collapsed && i.label}
+                    <span className="relative">
+                      <Icon name={i.icon} className="size-5 shrink-0" />
+                      {collapsed && i.count ? <span className="absolute -right-1 -top-1 size-2 rounded-full bg-signal" aria-hidden="true" /> : null}
+                    </span>
+                    {!collapsed && <span className="flex-1">{i.label}</span>}
+                    {!collapsed && i.count ? (
+                      <span className="rounded-full bg-signal px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                        {i.count > 99 ? "99+" : i.count}
+                        <span className="sr-only"> unread</span>
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               ),
@@ -91,6 +100,7 @@ function UserBox({ user, collapsed }: { user: Props["user"]; collapsed?: boolean
 }
 
 export function PortalShell({ nav, user, children }: Props) {
+  const unread = nav.flatMap((g) => g.items).find((i) => i.href === "/portal/notifications")?.count ?? 0;
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
@@ -115,7 +125,7 @@ export function PortalShell({ nav, user, children }: Props) {
     <div className="min-h-dvh bg-paper lg:flex">
       {/* Desktop sidebar */}
       <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
       >
         <div className={`flex items-center py-2 ${collapsed ? "justify-center" : "justify-between px-2"}`}>
           <Link href="/portal" aria-label="Z.Dev portal home">
@@ -139,9 +149,18 @@ export function PortalShell({ nav, user, children }: Props) {
       </aside>
 
       {/* Mobile top bar + drawer */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur print:hidden lg:hidden">
         <Link href="/portal" aria-label="Z.Dev portal home">
           <Logo />
+        </Link>
+        <div className="flex items-center gap-2">
+        <Link
+          href="/portal/notifications"
+          aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+          className="relative inline-flex size-11 items-center justify-center rounded-lg border border-line-strong"
+        >
+          <Icon name="bell" />
+          {unread ? <span className="absolute right-2 top-2 size-2.5 rounded-full bg-signal" aria-hidden="true" /> : null}
         </Link>
         <button
           type="button"
@@ -153,6 +172,7 @@ export function PortalShell({ nav, user, children }: Props) {
         >
           <Icon name="menu" />
         </button>
+        </div>
       </header>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">

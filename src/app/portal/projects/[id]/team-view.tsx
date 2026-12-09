@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Checkbox, SelectField, TextArea, TextField } from "@/components/portal/fields";
+import { Checkbox, inputCls, SelectField, TextArea, TextField } from "@/components/portal/fields";
+import { FilesPanel } from "../files-panel";
 import { ActionForm } from "@/components/portal/form";
 import { Badge, Panel } from "@/components/portal/page";
 import type { CurrentUser } from "@/lib/auth/dal";
@@ -94,6 +95,8 @@ export async function TeamProjectView({ projectId, access, me }: { projectId: st
                     <p className="font-semibold">
                       {d.url ? (
                         <a href={d.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{d.title}</a>
+                      ) : d.fileId ? (
+                        <a href={`/portal/files/${d.fileId}`} className="underline underline-offset-4">{d.title}</a>
                       ) : (
                         d.title
                       )}
@@ -117,7 +120,11 @@ export async function TeamProjectView({ projectId, access, me }: { projectId: st
               <summary className="cursor-pointer text-sm font-semibold">Send a deliverable for review</summary>
               <ActionForm action={addDeliverable.bind(null, projectId)} submitLabel="Send to client" className="mt-3">
                 <TextField idPrefix="d" name="title" label="Title" required />
-                <TextField idPrefix="d" name="url" label="Link" type="url" placeholder="https://…" hint="A preview, staging build or document. File uploads arrive in Phase 5." />
+                <TextField idPrefix="d" name="url" label="Link" type="url" placeholder="https://…" hint="A preview, staging build or document." />
+                <div>
+                  <label htmlFor="d-file" className="text-sm font-semibold">Or attach a file <span className="font-normal text-graphite">(optional, up to 4 MB)</span></label>
+                  <input id="d-file" name="file" type="file" className={inputCls} />
+                </div>
                 <TextArea idPrefix="d" name="description" label="Notes for the client" rows={2} />
                 <SelectField
                   idPrefix="d"
@@ -155,6 +162,15 @@ export async function TeamProjectView({ projectId, access, me }: { projectId: st
             <p className="text-sm text-graphite">No updates yet.</p>
           )}
         </Panel>
+
+        <FilesPanel
+          projectId={projectId}
+          meId={me.id}
+          asClient={false}
+          canUpload={manage || me.permissions.has("files.upload_assigned")}
+          canManage={manage}
+          hasClient={!!p.organizationId}
+        />
 
         <Panel title="Change requests from the client">
           {p.changeRequests.length ? (
