@@ -262,6 +262,7 @@ model Milestone {
   requiresClientApproval Boolean         @default(false)
   approvedById           String?         @db.Uuid
   approvedAt             DateTime?
+  clientNote             String? // feedback when the client asks for changes
   order                  Int             @default(0)
   createdAt              DateTime        @default(now())
   updatedAt              DateTime        @updatedAt
@@ -332,12 +333,13 @@ model TimeEntry {
 }
 
 model ProgressReport {
-  id        String   @id @default(uuid()) @db.Uuid
-  projectId String   @db.Uuid
-  authorId  String   @db.Uuid
-  period    String
-  summary   String
-  createdAt DateTime @default(now())
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @db.Uuid
+  authorId        String   @db.Uuid
+  period          String
+  summary         String
+  visibleToClient Boolean  @default(true)
+  createdAt       DateTime @default(now())
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   author    User     @relation(fields: [authorId], references: [id])
 }
@@ -355,8 +357,11 @@ model Deliverable {
   projectId    String       @db.Uuid
   milestoneId  String?      @db.Uuid
   title        String
+  description  String?
+  url          String? // link to a preview, build or document until file uploads (Phase 5)
   fileId       String?      @db.Uuid
   status       ReviewStatus @default(SUBMITTED)
+  clientNote   String? // the client's feedback when reviewing
   reviewedById String?      @db.Uuid
   reviewedAt   DateTime?
   createdAt    DateTime     @default(now())
@@ -378,8 +383,11 @@ model ChangeRequest {
   id            String              @id @default(uuid()) @db.Uuid
   projectId     String              @db.Uuid
   requestedById String              @db.Uuid
+  title         String              @default("")
   description   String
   status        ChangeRequestStatus @default(OPEN)
+  response      String? // Z.Dev's answer, visible to the client
+  respondedAt   DateTime?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)

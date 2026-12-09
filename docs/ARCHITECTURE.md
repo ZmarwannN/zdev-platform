@@ -38,6 +38,14 @@ https://claude.ai/artifact/Pxu81tpHZVTvs3PrZLZs65
   do the lookup after the response. Managing an account needs
   `employees.manage` (staff) or `clients.manage` (clients); nobody manages the
   owner account through these actions.
+- **Projects** (`src/lib/projects/access.ts`): one function decides what a
+  person may do on a project. Anyone with `projects.manage_all` reaches every project.
+  Other staff reach projects they lead or are members of, and archived ones drop out.
+  Clients reach their company's non-archived projects in a client-only view.
+  `projectScope()` gives the matching Prisma filter for lists. Every project
+  action re-loads the project and checks access, and IDs inside forms (assignee,
+  milestone) must belong to the same project. The client view selects
+  client-safe fields only (no budget, tasks or internal updates).
 - **Audit log**: `audit()` records sign-ins (and failures), sign-outs, password
   changes and every content/settings change with before/after values.
 

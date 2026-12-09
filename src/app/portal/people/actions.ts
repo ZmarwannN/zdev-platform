@@ -9,7 +9,8 @@ import { isPermission, managePermissionFor, overridablePermissions, ROLE_PERMISS
 import { revokeAllSessions } from "@/lib/auth/session-store";
 import { db } from "@/lib/db";
 import { appLink, inviteEmail, resetEmail, sendEmail } from "@/lib/email";
-import { fail, type FormState, ok } from "@/lib/form-state";
+import { fail, type FormState, ok as okState } from "@/lib/form-state";
+import { refresh } from "next/cache";
 import { nextPublicId } from "@/lib/ids";
 import { requestMeta } from "@/lib/request";
 import { firstError } from "@/lib/validation/content";
@@ -47,6 +48,13 @@ const inviteMessage = (publicId: string, delivered: boolean) =>
   delivered
     ? `Invitation emailed. Their ID is ${publicId}. You can also share the link below.`
     : `Account ${publicId} created. Email isn't set up yet, so send them this link yourself.`;
+
+
+/** Success result that also re-renders the current page with the new data. */
+function ok(message?: string, link?: string): FormState {
+  refresh();
+  return okState(message, link);
+}
 
 // ── Employees ──
 
