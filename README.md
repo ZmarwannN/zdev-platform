@@ -60,6 +60,10 @@ This creates `ZDEV-EMP-0001` with the Owner role. Sign in at `/login` with the
 email or the ID. Passwords need 12+ characters and are checked against known
 breaches (Have I Been Pwned, k-anonymity; set `HIBP_CHECK=off` to skip offline).
 
+## Deploy
+
+See [DEPLOY.md](DEPLOY.md) for free hosting on Netlify + Neon. The build runs `npm run build:deploy` (migrate, seed, first-owner setup, build).
+
 ## Scripts
 
 | Command | What it does |
