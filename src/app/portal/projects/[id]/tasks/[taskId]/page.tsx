@@ -2,16 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SelectField, TextArea } from "@/components/portal/fields";
 import { ActionForm } from "@/components/portal/form";
+import { Markdown } from "@/components/portal/markdown";
 import { Badge, PageBody, Panel } from "@/components/portal/page";
+import { aiConfigured } from "@/lib/ai/teammate";
 import { requireUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { canUpdateTask } from "@/lib/projects/access";
 import { fmtDate, options, PRIORITY, TASK_STATUS } from "@/lib/projects/labels";
 import { loadProjectAccess } from "@/lib/projects/load";
 import { projectTeam } from "@/lib/projects/team";
-import { addTaskComment, deleteTask, saveTask, setTaskStatus } from "../../../actions";
+import { addTaskComment, deleteTask, runAiOnTask, saveTask, setTaskStatus } from "../../../actions";
 import { TaskFields } from "../../../task-fields";
 import { Meta } from "../../../ui";
+
+// The AI teammate works after the response is sent (assign, comment, "Ask Claude"); give it time.
+export const maxDuration = 300;
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string; taskId: string }> }) {
   const me = await requireUser();
@@ -22,15 +27,17 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const t = await db.task.findFirst({
     where: { id: taskId, projectId: id },
     include: {
-      assignee: { select: { name: true } },
+      assignee: { select: { name: true, isAi: true } },
       milestone: { select: { title: true } },
-      comments: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true, publicId: true } } } },
+      comments: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true, publicId: true, isAi: true } } } },
     },
   });
   if (!t) notFound();
   const canEdit = access.manageTasks;
   const canMove = canUpdateTask(actor, access, t);
   const { team, milestones } = canEdit ? await projectTeam(id) : { team: [], milestones: [] };
+  const aiTask = !!t.assignee?.isAi;
+  const aiWorking = aiTask && !!t.aiRunAt; // set while a run is in progress, cleared when it ends
   return (
     <PageBody>
       <Link href={`/portal/projects/${id}/tasks`} className="text-sm font-medium text-graphite hover:text-ink">← {project.name} tasks</Link>
@@ -58,17 +65,37 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             {t.comments.length > 0 && (
               <ul className="mb-5 space-y-4">
                 {t.comments.map((c) => (
-                  <li key={c.id}>
-                    <p className="text-xs text-graphite">
-                      <span className="font-semibold text-ink">{c.author.name}</span> · {c.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                  <li key={c.id} className={c.author.isAi ? "rounded-lg border border-line bg-paper p-4" : undefined}>
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-graphite">
+                      <span className="font-semibold text-ink">{c.author.name}</span>
+                      {c.author.isAi && <Badge tone="signal">AI</Badge>}
+                      <span>· {c.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
                     </p>
-                    <p className="mt-1 whitespace-pre-line text-sm">{c.body}</p>
+                    {c.author.isAi ? (
+                      <div className="mt-2">
+                        <Markdown>{c.body}</Markdown>
+                      </div>
+                    ) : (
+                      <p className="mt-1 whitespace-pre-line text-sm">{c.body}</p>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
+            {aiWorking && (
+              <p role="status" className="mb-5 flex items-center gap-2 rounded-lg border border-line bg-paper px-4 py-3 text-sm">
+                <span className="size-2 animate-pulse-dot rounded-full bg-signal" aria-hidden="true" />
+                {t.assignee?.name} is working on this. Refresh in a minute or two.
+              </p>
+            )}
             <ActionForm action={addTaskComment.bind(null, t.id)} submitLabel="Add comment" variant="outline">
-              <TextArea name="body" label="Comment" required rows={3} hint="Internal to the Z.Dev team. Clients don't see task comments." />
+              <TextArea
+                name="body"
+                label="Comment"
+                required
+                rows={3}
+                hint={aiTask ? "Claude reads new comments on its tasks and replies here. Ask for changes or next steps." : "Internal to the Z.Dev team. Clients don't see task comments."}
+              />
             </ActionForm>
           </Panel>
         </div>
@@ -85,6 +112,18 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               ]}
             />
           </Panel>
+          {aiTask && canEdit && (
+            <Panel title="AI teammate">
+              <p className="text-sm text-graphite">
+                {aiConfigured() ? "Claude works on this task when it's assigned and whenever someone comments. You can also start it now." : "Add ANTHROPIC_API_KEY in Vercel to switch Claude on."}
+              </p>
+              {aiConfigured() && (
+                <ActionForm action={runAiOnTask.bind(null, t.id)} submitLabel="Ask Claude to work on this" variant="dark" className="mt-4">
+                  {null}
+                </ActionForm>
+              )}
+            </Panel>
+          )}
           {canMove && !canEdit && (
             <Panel title="Update status">
               <ActionForm action={setTaskStatus.bind(null, t.id)} submitLabel="Update status">

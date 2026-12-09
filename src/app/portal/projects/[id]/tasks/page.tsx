@@ -15,6 +15,9 @@ import { quickTaskStatus, saveTask } from "../../actions";
 import { TaskFields } from "../../task-fields";
 import { projectTabs, ProjectHeader } from "../../ui";
 
+// New tasks assigned to the AI teammate start work after the response; give it time.
+export const maxDuration = 300;
+
 const VIEWS = [
   { key: "board", label: "Board" },
   { key: "list", label: "List" },

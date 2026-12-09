@@ -226,6 +226,7 @@ export async function updateOrganization(orgId: string, _prev: FormState, formDa
 
 export async function resendInvitation(userId: string): Promise<FormState> {
   const { me, target } = await authorizeOver(userId);
+  if (target.isAi) return fail("The AI teammate doesn't sign in.");
   if (target.status !== "INVITED") return fail("This account has already been set up.");
   const { token } = await db.$transaction(async (tx) => {
     const issued = await issueInvitation(tx, target, me.id);
@@ -238,6 +239,7 @@ export async function resendInvitation(userId: string): Promise<FormState> {
 
 export async function createResetLink(userId: string): Promise<FormState> {
   const { me, target } = await authorizeOver(userId);
+  if (target.isAi) return fail("The AI teammate doesn't sign in.");
   if (target.status !== "ACTIVE") return fail("Only active accounts can reset their password.");
   const { token } = await issuePasswordReset(db, userId);
   await audit(db, { actorId: me.id, action: "auth.reset_link_created", entityType: "User", entityId: userId, ip: (await requestMeta()).ip });
@@ -300,3 +302,31 @@ export async function savePermissionOverrides(userId: string, _prev: FormState, 
 }
 
 const roleWord = (r: Role) => (r === "PROJECT_MANAGER" ? "project manager" : r.toLowerCase());
+
+/**
+ * Adds Claude to the team as the AI teammate (owner only). It gets a ZDEV-EMP ID and can be
+ * added to projects and assigned tasks, but it has no password and can never sign in.
+ */
+export async function createAiTeammate(): Promise<FormState> {
+  const me = await authorize("employees.manage");
+  const existing = await db.user.findFirst({ where: { isAi: true }, select: { publicId: true } });
+  if (existing) return fail(`Claude is already on the team as ${existing.publicId}.`);
+  const { ip } = await requestMeta();
+  const user = await db.$transaction(async (tx) => {
+    const publicId = await nextPublicId(tx, "employee");
+    const u = await tx.user.create({
+      data: {
+        publicId,
+        email: `claude-ai-teammate@zdev.invalid`,
+        name: "Claude (AI)",
+        role: "DEVELOPER",
+        status: "ACTIVE",
+        isAi: true,
+        employeeProfile: { create: { title: "AI teammate", department: "Engineering", skills: ["Planning", "Code", "Specs", "Copywriting", "Reviews"] } },
+      },
+    });
+    await audit(tx, { actorId: me.id, action: "ai.teammate_created", entityType: "User", entityId: u.id, after: { publicId }, ip });
+    return u;
+  });
+  return ok(`Claude joined the team as ${user.publicId}. Add it to a project, then assign it tasks.`);
+}

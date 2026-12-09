@@ -78,6 +78,14 @@ Every merge into `main` on GitHub deploys to production automatically, running m
 - **Neon Free:** 1 GB of data and 100 compute-hours a month. The database pauses when idle and wakes in about a second. A few hundred uploads fill 1 GB; upgrade Neon or move files to object storage later.
 - Hobby has monthly usage allowances (requests, function time, bandwidth). See **Usage** in the Vercel dashboard.
 
+## Optional: AI teammate (Claude)
+
+1. Create an Anthropic account at https://console.anthropic.com, add billing, and create an API key (**Settings → API keys → Create key**).
+2. In Vercel: **Settings → Environment Variables →** `ANTHROPIC_API_KEY` = the key, for **Production**. Redeploy.
+3. In the portal: **Team → Add Claude to the team**, add Claude to a project (**Settings & team → Add to team**), then assign it tasks.
+
+Claude starts as soon as a task is assigned to it, posts its work as a task comment, and moves the task to **In review**. Comment on the task to ask for changes. Each run is billed to your Anthropic account (Claude Opus 5.5: $4 per million input tokens, $20 per million output tokens; a typical task is a few cents to a few tens of cents). Set a monthly spend limit in the Anthropic Console.
+
 ## Optional: email
 
 Without email settings, invitation and reset links are shown in the portal for you to copy. To send them by email, create a free Resend account, verify your domain, add `RESEND_API_KEY` and `EMAIL_FROM` (for example `Z.Dev <hello@yourdomain.com>`), then redeploy.

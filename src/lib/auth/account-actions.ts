@@ -61,7 +61,7 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   after(async () => {
     const user = await db.user.findUnique({ where: { email } });
     await audit(db, { action: "auth.reset_requested", entityType: "User", entityId: user?.id ?? null, after: { matched: !!user }, ip });
-    if (!user || user.status !== "ACTIVE" || !user.passwordHash) return;
+    if (!user || user.status !== "ACTIVE" || !user.passwordHash || user.isAi) return;
     const { token } = await issuePasswordReset(db, user.id);
     await sendEmail({ to: user.email, ...resetEmail(user.name, appLink(`/reset-password/${token}`)) });
   });

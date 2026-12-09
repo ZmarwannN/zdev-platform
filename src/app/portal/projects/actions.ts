@@ -7,6 +7,8 @@ import { AuthorizationError, authorize } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { fail, type FormState, ok as okState } from "@/lib/form-state";
 import { refresh } from "next/cache";
+import { after } from "next/server";
+import { runAiTask } from "@/lib/ai/teammate";
 import { nextPublicId } from "@/lib/ids";
 import { canUpdateTask, type ProjectAccess } from "@/lib/projects/access";
 import { loadProjectAccess } from "@/lib/projects/load";
@@ -325,24 +327,34 @@ export async function saveTask(projectId: string, taskId: string | null, _prev: 
     estimateHours: d.estimateHours ?? null,
   };
   let id = taskId;
+  let handToAi = false;
+  const aiAssignee = data.assigneeId ? await db.user.findFirst({ where: { id: data.assigneeId, isAi: true }, select: { id: true } }) : null;
   await db.$transaction(async (tx) => {
     if (taskId) {
       const before = await tx.task.findFirst({ where: { id: taskId, projectId } });
       if (!before) throw new AuthorizationError();
       const after = await tx.task.update({ where: { id: taskId }, data });
       await audit(tx, { actorId: me.id, action: "task.update", entityType: "Task", entityId: taskId, before, after, ip: await ip() });
-      if (data.assigneeId && data.assigneeId !== before.assigneeId)
+      if (data.assigneeId && data.assigneeId !== before.assigneeId) {
+        handToAi = !!aiAssignee;
         await notify(tx, [data.assigneeId], { type: "task.assigned", title: `Task assigned to you: ${data.title}`, link: `/portal/projects/${projectId}/tasks/${taskId}` }, me.id);
+      }
     } else {
       const t = await tx.task.create({ data: { ...data, projectId } });
       id = t.id;
+      handToAi = !!aiAssignee;
       await audit(tx, { actorId: me.id, action: "task.create", entityType: "Task", entityId: t.id, after: t, ip: await ip() });
       await notify(tx, [data.assigneeId], { type: "task.assigned", title: `Task assigned to you: ${data.title}`, link: `/portal/projects/${projectId}/tasks/${t.id}` }, me.id);
     }
     await recomputeProgress(tx, projectId);
   });
+  // The AI teammate starts as soon as a task is handed to it; the result arrives as a comment.
+  if (handToAi && id) {
+    const taskIdForAi = id;
+    after(() => runAiTask(taskIdForAi, "assigned", me.id));
+  }
   if (!taskId) redirect(`/portal/projects/${projectId}/tasks/${id}?created=1`);
-  return ok("Task saved.");
+  return ok(handToAi ? "Task saved. Claude is working on it; refresh in a minute or two." : "Task saved.");
 }
 
 export async function setTaskStatus(taskId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -380,7 +392,24 @@ export async function addTaskComment(taskId: string, _prev: FormState, formData:
   await db.taskComment.create({ data: { taskId, authorId: me.id, body: parsed.data.body, visibility: "INTERNAL" } });
   const task = await db.task.findUniqueOrThrow({ where: { id: taskId }, select: { title: true, assigneeId: true, projectId: true } });
   await notify(db, [task.assigneeId], { type: "task.comment", title: `${me.name} commented on ${task.title}`, body: parsed.data.body.slice(0, 140), link: `/portal/projects/${task.projectId}/tasks/${taskId}` }, me.id);
+  // A comment on the AI teammate's task is a follow-up for it: it answers in the thread.
+  if (task.assigneeId && (await db.user.count({ where: { id: task.assigneeId, isAi: true } }))) {
+    after(() => runAiTask(taskId, "comment", me.id));
+    return ok("Comment added. Claude will reply here shortly.");
+  }
   return ok("Comment added.");
+}
+
+/** "Ask Claude to work on this": re-runs the AI teammate on a task assigned to it. */
+export async function runAiOnTask(taskId: string): Promise<FormState> {
+  if (!isUuid(taskId)) throw new AuthorizationError();
+  const task = await db.task.findUnique({ where: { id: taskId }, select: { projectId: true, assigneeId: true } });
+  if (!task) throw new AuthorizationError();
+  const { me } = await gate(task.projectId, "manageTasks");
+  const ai = task.assigneeId ? await db.user.findFirst({ where: { id: task.assigneeId, isAi: true }, select: { id: true } }) : null;
+  if (!ai) return fail("Assign the task to Claude first.");
+  after(() => runAiTask(taskId, "manual", me.id));
+  return ok("Claude is working on it. Refresh in a minute or two.");
 }
 
 // ── Progress updates and deliverables (team) ──

@@ -43,7 +43,8 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     where: identifier.includes("@") ? { email: key } : { publicId: identifier.toUpperCase() },
   });
 
-  if (!user || !user.passwordHash) {
+  // The AI teammate has no password and can never sign in.
+  if (!user || !user.passwordHash || user.isAi) {
     await burnVerifyTime(password);
     await audit(db, { action: "auth.login_failed", entityType: "User", after: { identifier: key }, ip });
     return { status: "error", message: GENERIC };
