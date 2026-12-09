@@ -86,6 +86,10 @@ Without email settings, invitation and reset links are shown in the portal for y
 
 **Settings → Domains → Add Domain**, type your domain, and add the DNS records Vercel shows at your registrar. When it says **Valid Configuration**, set `NEXT_PUBLIC_SITE_URL` to `https://yourdomain.com` and redeploy.
 
+## If no deployment started
+
+If Vercel says "No production deployments found", push any commit to `main` (or use **Deployments → Create Deployment**, branch `main`). Environment variable changes only apply to deployments made after them.
+
 ## If the build fails
 
 - `P1001` / "Can't reach database server": a connection string is wrong or has extra spaces. Copy it again from Neon.
