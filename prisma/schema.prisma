@@ -1,0 +1,656 @@
+// Z.Dev platform schema. See docs/ARCHITECTURE.md for the design.
+// Conventions: UUID ids, createdAt/updatedAt everywhere, archive instead of delete
+// for business records, money in integer minor units (cents) plus a currency code.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identity ─────────────
+
+enum Role {
+  OWNER
+  PROJECT_MANAGER
+  DEVELOPER
+  CLIENT
+}
+
+enum AccountStatus {
+  INVITED
+  ACTIVE
+  DEACTIVATED
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  publicId     String        @unique // ZDEV-EMP-0001 / ZDEV-CLI-0001
+  email        String        @unique
+  name         String
+  role         Role
+  status       AccountStatus @default(INVITED)
+  passwordHash String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  sessions            Session[]
+  resetTokens         PasswordResetToken[]
+  permissionOverrides PermissionOverride[]
+  invitationsSent     Invitation[]         @relation("InvitedBy")
+  employeeProfile     EmployeeProfile?
+  clientContact       ClientContact?
+  managedProjects     Project[]            @relation("ProjectManager")
+  projectMemberships  ProjectMember[]
+  assignedTasks       Task[]               @relation("TaskAssignee")
+  taskComments        TaskComment[]
+  timeEntries         TimeEntry[]
+  progressReports     ProgressReport[]
+  files               File[]
+  messages            Message[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  approvedMilestones  Milestone[]          @relation("MilestoneApprover")
+  reviewedDeliverables Deliverable[]       @relation("DeliverableReviewer")
+  changeRequests      ChangeRequest[]
+  announcements       Announcement[]
+  updatedInquiries    Inquiry[]
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Invitation {
+  id          String    @id @default(uuid()) @db.Uuid
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  invitedById String    @db.Uuid
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  invitedBy   User      @relation("InvitedBy", fields: [invitedById], references: [id])
+
+  @@index([email])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Per-user exceptions to the role defaults in src/lib/auth/permissions.ts
+model PermissionOverride {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  permission String
+  granted    Boolean
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permission])
+}
+
+// Monotonic counters for public IDs. Values only ever increase, so IDs are never reused.
+model IdSequence {
+  prefix    String   @id // EMP, CLI, PRJ, INV
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+// ───────────── People ─────────────
+
+model EmployeeProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @unique @db.Uuid
+  title       String?
+  department  String?
+  skills      String[]
+  phone       String?
+  hourlyRate  Int? // minor units, owner-only
+  startDate   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ClientOrganization {
+  id             String          @id @default(uuid()) @db.Uuid
+  companyName    String
+  industry       String?
+  billingAddress String?
+  taxId          String?
+  archivedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  contacts       ClientContact[]
+  projects       Project[]
+  invoices       Invoice[]
+}
+
+model ClientContact {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String             @unique @db.Uuid
+  organizationId String             @db.Uuid
+  jobTitle       String?
+  isPrimary      Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   ClientOrganization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+// ───────────── Projects ─────────────
+
+enum ProjectStatus {
+  INQUIRY
+  PLANNING
+  PROPOSAL_SENT
+  AWAITING_APPROVAL
+  IN_DEVELOPMENT
+  TESTING
+  CLIENT_REVIEW
+  REVISION
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Project {
+  id             String             @id @default(uuid()) @db.Uuid
+  publicId       String             @unique // ZDEV-PRJ-0001
+  name           String
+  organizationId String?            @db.Uuid
+  managerId      String?            @db.Uuid
+  description    String?
+  status         ProjectStatus      @default(INQUIRY)
+  priority       Priority           @default(MEDIUM)
+  startDate      DateTime?
+  dueDate        DateTime?
+  budget         Int? // minor units
+  currency       String             @default("USD")
+  progress       Int                @default(0) // 0-100
+  archivedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   ClientOrganization? @relation(fields: [organizationId], references: [id])
+  manager        User?              @relation("ProjectManager", fields: [managerId], references: [id])
+  members        ProjectMember[]
+  milestones     Milestone[]
+  tasks          Task[]
+  progressReports ProgressReport[]
+  deliverables   Deliverable[]
+  changeRequests ChangeRequest[]
+  proposals      Proposal[]
+  invoices       Invoice[]
+  expenses       Expense[]
+  files          File[]
+  threads        Thread[]
+
+  @@index([organizationId])
+  @@index([managerId])
+  @@index([status])
+}
+
+model ProjectMember {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @db.Uuid
+  userId      String   @db.Uuid
+  projectRole String?
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+enum MilestoneStatus {
+  PLANNED
+  IN_PROGRESS
+  AWAITING_APPROVAL
+  APPROVED
+  DONE
+}
+
+model Milestone {
+  id                     String          @id @default(uuid()) @db.Uuid
+  projectId              String          @db.Uuid
+  title                  String
+  description            String?
+  dueDate                DateTime?
+  status                 MilestoneStatus @default(PLANNED)
+  requiresClientApproval Boolean         @default(false)
+  approvedById           String?         @db.Uuid
+  approvedAt             DateTime?
+  order                  Int             @default(0)
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  project                Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  approvedBy             User?           @relation("MilestoneApprover", fields: [approvedById], references: [id])
+  tasks                  Task[]
+  deliverables           Deliverable[]
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  BLOCKED
+  DONE
+}
+
+model Task {
+  id            String        @id @default(uuid()) @db.Uuid
+  projectId     String        @db.Uuid
+  milestoneId   String?       @db.Uuid
+  title         String
+  description   String?
+  status        TaskStatus    @default(TODO)
+  priority      Priority      @default(MEDIUM)
+  assigneeId    String?       @db.Uuid
+  dueDate       DateTime?
+  estimateHours Float?
+  order         Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone     Milestone?    @relation(fields: [milestoneId], references: [id])
+  assignee      User?         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  comments      TaskComment[]
+  timeEntries   TimeEntry[]
+
+  @@index([projectId, status])
+  @@index([assigneeId])
+}
+
+enum Visibility {
+  INTERNAL
+  CLIENT
+}
+
+model TaskComment {
+  id         String     @id @default(uuid()) @db.Uuid
+  taskId     String     @db.Uuid
+  authorId   String     @db.Uuid
+  body       String
+  visibility Visibility @default(INTERNAL)
+  createdAt  DateTime   @default(now())
+  task       Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author     User       @relation(fields: [authorId], references: [id])
+}
+
+model TimeEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @db.Uuid
+  userId    String   @db.Uuid
+  startedAt DateTime
+  minutes   Int
+  note      String?
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model ProgressReport {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  authorId  String   @db.Uuid
+  period    String
+  summary   String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+// ───────────── Client work ─────────────
+
+enum ReviewStatus {
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+model Deliverable {
+  id           String       @id @default(uuid()) @db.Uuid
+  projectId    String       @db.Uuid
+  milestoneId  String?      @db.Uuid
+  title        String
+  fileId       String?      @db.Uuid
+  status       ReviewStatus @default(SUBMITTED)
+  reviewedById String?      @db.Uuid
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone    Milestone?   @relation(fields: [milestoneId], references: [id])
+  file         File?        @relation(fields: [fileId], references: [id])
+  reviewedBy   User?        @relation("DeliverableReviewer", fields: [reviewedById], references: [id])
+}
+
+enum ChangeRequestStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  DONE
+}
+
+model ChangeRequest {
+  id            String              @id @default(uuid()) @db.Uuid
+  projectId     String              @db.Uuid
+  requestedById String              @db.Uuid
+  description   String
+  status        ChangeRequestStatus @default(OPEN)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestedBy   User                @relation(fields: [requestedById], references: [id])
+}
+
+enum ProposalStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+}
+
+model Proposal {
+  id        String         @id @default(uuid()) @db.Uuid
+  projectId String         @db.Uuid
+  version   Int            @default(1)
+  amount    Int? // minor units
+  currency  String         @default("USD")
+  fileId    String?        @db.Uuid
+  status    ProposalStatus @default(DRAFT)
+  decidedAt DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  file      File?          @relation(fields: [fileId], references: [id])
+}
+
+// ───────────── Finance ─────────────
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+model Invoice {
+  id             String             @id @default(uuid()) @db.Uuid
+  publicId       String             @unique // ZDEV-INV-0001
+  organizationId String             @db.Uuid
+  projectId      String?            @db.Uuid
+  status         InvoiceStatus      @default(DRAFT)
+  issueDate      DateTime?
+  dueDate        DateTime?
+  currency       String             @default("USD")
+  total          Int                @default(0) // minor units
+  notes          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   ClientOrganization @relation(fields: [organizationId], references: [id])
+  project        Project?           @relation(fields: [projectId], references: [id])
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@index([organizationId])
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  invoiceId   String  @db.Uuid
+  description String
+  quantity    Float   @default(1)
+  unitPrice   Int // minor units
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        String   @id @default(uuid()) @db.Uuid
+  invoiceId String   @db.Uuid
+  amount    Int // minor units
+  method    String?
+  reference String?
+  paidAt    DateTime
+  createdAt DateTime @default(now())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+}
+
+model Expense {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String?  @db.Uuid
+  category    String
+  description String?
+  amount      Int // minor units
+  currency    String   @default("USD")
+  spentAt     DateTime
+  createdAt   DateTime @default(now())
+  project     Project? @relation(fields: [projectId], references: [id])
+}
+
+// ───────────── Files and messages ─────────────
+
+model File {
+  id                String        @id @default(uuid()) @db.Uuid
+  storageKey        String        @unique
+  name              String
+  mimeType          String
+  size              Int
+  uploadedById      String        @db.Uuid
+  projectId         String?       @db.Uuid
+  visibility        Visibility    @default(INTERNAL)
+  version           Int           @default(1)
+  previousVersionId String?       @unique @db.Uuid
+  createdAt         DateTime      @default(now())
+  uploadedBy        User          @relation(fields: [uploadedById], references: [id])
+  project           Project?      @relation(fields: [projectId], references: [id])
+  previousVersion   File?         @relation("FileVersions", fields: [previousVersionId], references: [id])
+  nextVersion       File?         @relation("FileVersions")
+  deliverables      Deliverable[]
+  proposals         Proposal[]
+
+  @@index([projectId])
+}
+
+model Thread {
+  id         String     @id @default(uuid()) @db.Uuid
+  projectId  String     @db.Uuid
+  title      String
+  visibility Visibility @default(INTERNAL)
+  createdAt  DateTime   @default(now())
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages   Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  threadId  String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@index([threadId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model Announcement {
+  id        String   @id @default(uuid()) @db.Uuid
+  authorId  String   @db.Uuid
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+// ───────────── Public site (CMS) ─────────────
+// Public pages read only published rows from these tables.
+
+model Service {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  title       String
+  summary     String
+  description String
+  features    String[]
+  icon        String?
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum PortfolioStatus {
+  LIVE
+  IN_DEVELOPMENT
+  PROTOTYPE
+  CONCEPT
+}
+
+model PortfolioProject {
+  id           String           @id @default(uuid()) @db.Uuid
+  slug         String           @unique
+  name         String
+  category     String
+  overview     String?
+  problem      String?
+  role         String?
+  technologies String[] // only confirmed technologies
+  features     String[]
+  images       String[]
+  liveUrl      String?
+  repoUrl      String?
+  status       PortfolioStatus? // null until the owner confirms it
+  featured     Boolean          @default(false)
+  published    Boolean          @default(false)
+  order        Int              @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+// Single row (id = "founder")
+model FounderProfile {
+  id          String   @id @default("founder")
+  name        String
+  headline    String
+  intro       String
+  philosophy  String?
+  vision      String?
+  interests   String[]
+  skills      String[]
+  photoUrl    String?
+  email       String?
+  links       Json? // [{ label, url }]
+  updatedAt   DateTime @updatedAt
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(uuid()) @db.Uuid
+  author    String
+  company   String?
+  quote     String
+  published Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  CLOSED
+}
+
+model Inquiry {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  email       String
+  company     String?
+  projectType String?
+  budget      String?
+  timeline    String?
+  message     String
+  serviceSlug String?
+  status      InquiryStatus @default(NEW)
+  ip          String?
+  updatedById String?       @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  updatedBy   User?         @relation(fields: [updatedById], references: [id])
+
+  @@index([status, createdAt])
+}
+
+// ───────────── System ─────────────
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
