@@ -10,7 +10,19 @@ in one Next.js + PostgreSQL application. See [docs/ARCHITECTURE.md](docs/ARCHITE
 - **Phase 2:** secure sign-in (email or Z.Dev ID), sessions, role-based
   permissions, audit log, portal with owner dashboard, and editing of portfolio,
   services, founder profile, testimonials, contact settings and inquiries.
-- Next: Phase 3: employee and client accounts, ID generation and invitations.
+- **Phase 3:** Team and Clients in the portal. The owner invites employees
+  (`ZDEV-EMP-…`) and client contacts with their companies (`ZDEV-CLI-…`); each
+  gets a one-time 7-day link to set their own password. Owner-issued and
+  self-service password reset links (1 hour), deactivate/reactivate (IDs are
+  kept and never reused), and per-person permission exceptions.
+- Next: Phase 4: projects, tasks, milestones and the client portal.
+
+### Email
+
+Invitations and resets are emailed through Resend when `RESEND_API_KEY` and
+`EMAIL_FROM` are set. Without them nothing is sent: the portal shows the
+one-time link so the owner can send it personally. Links use
+`NEXT_PUBLIC_SITE_URL`, never the request's Host header.
 
 ## Run locally
 
