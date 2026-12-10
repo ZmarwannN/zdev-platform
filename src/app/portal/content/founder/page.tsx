@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TextArea, TextField } from "@/components/portal/fields";
 import { ActionForm } from "@/components/portal/form";
+import { ImageUploader } from "@/components/portal/image-uploader";
 import { PageBody, PageHeader, Panel } from "@/components/portal/page";
 import { requirePagePermission } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
@@ -29,7 +30,9 @@ export default async function FounderAdminPage() {
               <TextField name="name" label="Full name" required defaultValue={f?.name} />
               <TextField name="headline" label="Headline" required defaultValue={f?.headline} />
               <TextArea name="intro" label="Professional introduction" required className="sm:col-span-2" rows={6} defaultValue={f?.intro} />
-              <TextField name="photoUrl" label="Photo link" className="sm:col-span-2" defaultValue={f?.photoUrl} hint="An https:// link to a portrait (4:5 works best). Upload support arrives in Phase 5." />
+              <div className="sm:col-span-2">
+                <ImageUploader name="photoUrl" label="Photo" max={1} aspect="aspect-[4/5]" defaultValue={f?.photoUrl ? [f.photoUrl] : []} hint="A portrait works best (4:5). PNG, JPG or WebP." />
+              </div>
             </div>
           </Panel>
           <Panel title="Expertise">

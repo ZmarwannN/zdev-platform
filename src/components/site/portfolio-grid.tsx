@@ -11,7 +11,7 @@ export function PortfolioGrid({ projects }: { projects: PortfolioProject[] }) {
 
   return (
     <>
-      <div role="group" aria-label="Filter by category" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
+      <div role="group" aria-label="Filter by category" className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
         {categories.map((c) => (
           <button
             key={c}

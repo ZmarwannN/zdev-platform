@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { CtaBand } from "@/components/site/cta-band";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, Container, Eyebrow } from "@/components/ui";
@@ -53,15 +53,26 @@ async function ProjectDetail({ params }: { params: Promise<Params> }) {
           <div className="space-y-10">
             {p.images.length > 0 ? (
               <div className="grid gap-4">
-                {p.images.map((src) => (
+                {p.images.map((src, i) => {
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt={`${p.name} screenshot`} className="w-full rounded-card border border-line" />
-                ))}
+                  const img = <img src={src} alt={`${p.name} screenshot ${i + 1}`} className="w-full rounded-card border border-line" />;
+                  return i === 0 ? (
+                    <ViewTransition key={src} name={`cover-${p.slug}`} share="morph" default="none">
+                      {img}
+                    </ViewTransition>
+                  ) : (
+                    <div key={src} className="reveal">
+                      {img}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <div className="grid-bg flex aspect-[16/9] items-center justify-center rounded-card border border-line bg-surface">
-                <span className="text-sm text-graphite">Screenshots coming soon</span>
-              </div>
+              <ViewTransition name={`cover-${p.slug}`} share="morph" default="none">
+                <div className="grid-bg flex aspect-[16/9] items-center justify-center rounded-card border border-line bg-surface">
+                  <span className="text-sm text-graphite">Screenshots coming soon</span>
+                </div>
+              </ViewTransition>
             )}
             {p.problem && <Block title="The problem">{p.problem}</Block>}
             {p.features.length > 0 && (

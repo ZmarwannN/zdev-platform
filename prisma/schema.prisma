@@ -52,6 +52,7 @@ model User {
   timeEntries         TimeEntry[]
   progressReports     ProgressReport[]
   files               File[]
+  mediaAssets         MediaAsset[]
   messages            Message[]
   notifications       Notification[]
   auditLogs           AuditLog[]
@@ -608,6 +609,20 @@ model PortfolioProject {
   order        Int              @default(0)
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
+}
+
+// Public images for the website (portfolio screenshots, founder photo), uploaded from the
+// portal and served at /media/<id>.<ext>. Only raster formats; never SVG or HTML.
+model MediaAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  data         Bytes
+  uploadedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
 }
 
 // Single row (id = "founder")

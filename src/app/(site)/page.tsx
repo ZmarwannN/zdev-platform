@@ -79,7 +79,7 @@ export default async function HomePage() {
               All services <ArrowRight />
             </Link>
           </div>
-          <div className="mt-12 grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          <div className="reveal mt-12 grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
             {services.slice(0, 6).map((s) => (
               <Link key={s.id} href={`/services/${s.slug}`} className="group bg-surface p-7 transition hover:bg-paper">
                 <span className="inline-flex size-11 items-center justify-center rounded-lg bg-paper text-ink group-hover:bg-signal">
@@ -102,7 +102,7 @@ export default async function HomePage() {
                 Full portfolio <ArrowRight />
               </Link>
             </div>
-            <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="reveal mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {work.map((p) => (
                 <PortfolioCard key={p.id} project={p} />
               ))}
@@ -112,7 +112,7 @@ export default async function HomePage() {
       )}
 
       <section className="py-20 sm:py-24">
-        <Container className="grid gap-12 lg:grid-cols-[1fr_1.4fr]">
+        <Container className="reveal grid gap-12 lg:grid-cols-[1fr_1.4fr]">
           <SectionHeading
             eyebrow="Why Z.Dev"
             title="A technical partner, not just a vendor"
@@ -120,7 +120,7 @@ export default async function HomePage() {
           />
           <div className="grid gap-4 sm:grid-cols-2">
             {reasons.map((r) => (
-              <Card key={r.title} className="p-6">
+              <Card key={r.title} className="lift p-6">
                 <div className="h-1 w-8 bg-signal" />
                 <h3 className="mt-5 font-display text-lg font-bold">{r.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-graphite">{r.body}</p>
@@ -136,10 +136,10 @@ export default async function HomePage() {
           <h2 className="mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             A clear process from first call to long-term support
           </h2>
-          <ol className="mt-12 grid gap-px overflow-hidden rounded-card bg-[#2a2a2a] md:grid-cols-5">
+          <ol className="reveal mt-12 grid gap-px overflow-hidden rounded-card bg-[#2a2a2a] md:grid-cols-5">
             {process.map((p) => (
-              <li key={p.step} className="bg-ink p-6">
-                <span className="font-mono text-sm text-signal">{p.step}</span>
+              <li key={p.step} className="group bg-ink p-6 transition-colors hover:bg-[#1a1a1a]">
+                <span className="font-mono text-sm text-signal transition-transform group-hover:translate-x-1 inline-block">{p.step}</span>
                 <h3 className="mt-4 font-display text-lg font-bold">{p.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#b8b8b2]">{p.body}</p>
               </li>
@@ -152,7 +152,7 @@ export default async function HomePage() {
         <section className="py-20 sm:py-24">
           <Container>
             <SectionHeading eyebrow="Clients" title="What clients say" />
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
+            <div className="reveal mt-12 grid gap-6 md:grid-cols-2">
               {testimonials.map((t) => (
                 <figure key={t.id} className="rounded-card border border-line bg-surface p-8">
                   <blockquote className="text-lg leading-relaxed">&ldquo;{t.quote}&rdquo;</blockquote>

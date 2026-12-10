@@ -12,10 +12,14 @@ function Stat({ label, value, href, tone }: { label: string; value: string | num
   const body = (
     <>
       <p className="text-xs font-medium text-graphite">{label}</p>
-      <p className={`mt-2 font-display text-3xl font-extrabold tracking-tight ${tone === "signal" ? "text-signal-ink" : ""}`}>{value}</p>
+      <p
+        className={`mt-auto pt-2 font-display font-extrabold tabular-nums tracking-tight ${String(value).length > 7 ? "text-2xl sm:text-3xl" : "text-3xl"} ${tone === "signal" ? "text-signal-ink" : ""}`}
+      >
+        {value}
+      </p>
     </>
   );
-  const cls = "block rounded-card border border-line bg-surface p-4 sm:p-5";
+  const cls = "flex min-h-28 flex-col rounded-card border border-line bg-surface p-4 sm:p-5";
   return href ? (
     <Link href={href} className={`${cls} transition hover:border-ink`}>
       {body}
@@ -35,7 +39,7 @@ async function OwnerDashboard({ name }: { name: string }) {
   return (
     <>
       <PageHeader eyebrow="Owner dashboard" title={`Welcome back, ${name.split(" ")[0]}`} description="Live figures from across Z.Dev." />
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+      <div className="stagger mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <Stat label="Active projects" value={s.active} />
         <Stat label="Completed projects" value={s.completed} />
         <Stat label="Pending projects" value={s.pending} />
@@ -48,7 +52,7 @@ async function OwnerDashboard({ name }: { name: string }) {
         <Stat label="Outstanding payments" value={formatMoney(s.outstanding)} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
         <Panel
           title="Latest inquiries"
           actions={
