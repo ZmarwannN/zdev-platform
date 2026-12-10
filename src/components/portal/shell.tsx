@@ -12,6 +12,8 @@ import { Icon } from "./icons";
 type Props = {
   nav: NavGroup[];
   user: { name: string; publicId: string; roleLabel: string };
+  /** From the zdev.sidebar cookie, so the sidebar renders at its saved width with no jump. */
+  initialCollapsed?: boolean;
   children: ReactNode;
 };
 
@@ -101,33 +103,41 @@ function UserBox({ user, collapsed }: { user: Props["user"]; collapsed?: boolean
   );
 }
 
-export function PortalShell({ nav, user, children }: Props) {
+export function PortalShell({ nav, user, initialCollapsed = false, children }: Props) {
   const unread = nav.flatMap((g) => g.items).find((i) => i.href === "/portal/notifications")?.count ?? 0;
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore saved preference after hydration
-    setCollapsed(localStorage.getItem("zdev.sidebar") === "collapsed");
-  }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer on navigation
     setDrawer(false);
   }, [pathname]);
 
+  // While the drawer is open: no background scrolling, Escape closes it.
+  useEffect(() => {
+    if (!drawer) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drawer]);
+
   const toggle = () => {
-    setCollapsed((c) => {
-      localStorage.setItem("zdev.sidebar", c ? "open" : "collapsed");
-      return !c;
-    });
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `zdev.sidebar=${next ? "collapsed" : "open"}; path=/portal; max-age=31536000; samesite=lax; secure`;
   };
 
   return (
     <div className="min-h-dvh bg-paper lg:flex">
       {/* Desktop sidebar */}
       <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] duration-200 print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
       >
         <div className={`flex items-center py-2 ${collapsed ? "justify-center" : "justify-between px-2"}`}>
           <Link href="/portal" aria-label="Z.Dev portal home">
@@ -178,8 +188,8 @@ export function PortalShell({ nav, user, children }: Props) {
       </header>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/50" onClick={() => setDrawer(false)} />
-          <div id="portal-drawer" className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col bg-ink p-3">
+          <button type="button" aria-label="Close menu" className="animate-fade-in absolute inset-0 bg-ink/50 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
+          <div id="portal-drawer" className="animate-slide-in-left absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col bg-ink p-3 shadow-2xl">
             <div className="flex items-center justify-between px-2 py-2">
               <Logo tone="paper" />
               <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-lg text-paper">

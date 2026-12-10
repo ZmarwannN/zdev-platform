@@ -1,5 +1,6 @@
 import { Checkbox, SelectField, TextArea, TextField } from "@/components/portal/fields";
 import { ActionForm, type FormAction } from "@/components/portal/form";
+import { ImageUploader } from "@/components/portal/image-uploader";
 import { Panel } from "@/components/portal/page";
 import type { PortfolioProject } from "@/generated/prisma/client";
 
@@ -37,7 +38,9 @@ export function PortfolioForm({ action, project }: { action: FormAction; project
       </Panel>
       <Panel title="Media and links">
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextArea name="images" label="Screenshot links" className="sm:col-span-2" rows={3} defaultValue={project?.images.join("\n")} hint="One https:// image link per line. The first is the cover. Direct uploads arrive with file storage in Phase 5." />
+          <div className="sm:col-span-2">
+            <ImageUploader name="images" label="Screenshots" defaultValue={project?.images} max={12} />
+          </div>
           <TextField name="liveUrl" label="Live site link" type="url" defaultValue={project?.liveUrl} />
           <TextField name="repoUrl" label="Source code link" type="url" defaultValue={project?.repoUrl} />
         </div>

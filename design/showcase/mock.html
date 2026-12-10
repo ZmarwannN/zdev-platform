@@ -1,0 +1,255 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<!-- Fonts: Manrope, Inter and IBM Plex Mono (the site fonts). Put a fonts.css next to this file or install them locally. -->
+<link rel="stylesheet" href="fonts.css" />
+<style>
+  :root { --paper:#F5F5F2; --white:#fff; --ink:#111; --graphite:#5C5C58; --signal:#FF5A1F; --signal-ink:#C2410C; --line:#E4E4E0; --line2:#D4D4CF; --good:#1F8A4C; --warn:#B7791F; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 1000px; overflow: hidden; }
+  body { font-family: Inter, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; position: relative; }
+  .grid-bg { position:absolute; inset:0; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 48px 48px; opacity:.55; -webkit-mask-image: radial-gradient(ellipse at 30% 20%, #000 20%, transparent 75%); }
+  .display { font-family: Manrope, sans-serif; font-weight: 800; letter-spacing: -0.03em; }
+  .mono { font-family: "IBM Plex Mono", monospace; }
+  .tag { position:absolute; right:40px; bottom:30px; font: 500 13px "IBM Plex Mono"; color: var(--graphite); letter-spacing:.08em; text-transform: uppercase; display:flex; gap:10px; align-items:center; z-index: 20; }
+  .tag i { width:8px; height:8px; background: var(--signal); display:inline-block; }
+  .brandline { position:absolute; left:64px; bottom:30px; font: 600 14px Inter; color: var(--graphite); display:flex; gap:10px; align-items:center; z-index:20; }
+  .zmark { width:22px; height:22px; border-radius:5px; background:var(--ink); color:#fff; font: 800 13px Manrope; display:flex; align-items:center; justify-content:center; position:relative; }
+  .zmark:after { content:""; position:absolute; right:3px; bottom:3px; width:4px; height:4px; background:var(--signal); }
+
+  /* window */
+  .win, .phone .scr { color: var(--ink); }
+  .win { position:absolute; background: var(--white); border-radius: 16px; border:1px solid var(--line2); overflow:hidden; box-shadow: 0 1px 0 var(--line), 0 40px 80px -30px rgba(17,17,17,.35); }
+  .bar { height: 40px; border-bottom: 1px solid var(--line); display:flex; align-items:center; padding: 0 16px; gap:8px; background:#FAFAF8; }
+  .bar b { width:11px; height:11px; border-radius:50%; background: var(--line2); display:block; }
+  .bar .url { margin-left: 18px; flex: 0 0 360px; height: 24px; border-radius: 6px; background: var(--paper); font: 12px "IBM Plex Mono"; color: var(--graphite); display:flex; align-items:center; padding: 0 10px; }
+  .app { display:flex; height: calc(100% - 40px); }
+  .side { width: 210px; background: var(--ink); color:#d6d6d0; padding: 18px 12px; flex-shrink: 0; }
+  .side .logo { display:flex; align-items:center; gap:10px; color:#fff; font: 800 16px Manrope; padding: 4px 8px 18px; }
+  .side .logo span.m { width:26px; height:26px; border-radius:7px; background: var(--signal); color: var(--ink); display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .side .sec { font: 500 10px "IBM Plex Mono"; letter-spacing:.14em; color:#8c8c86; padding: 14px 10px 6px; text-transform: uppercase; }
+  .side .it { display:flex; align-items:center; gap:10px; padding: 8px 10px; border-radius:8px; font-size: 13px; }
+  .side .it.on { background: var(--paper); color: var(--ink); font-weight: 600; }
+  .side .it i { width: 14px; height: 14px; border: 1.6px solid currentColor; border-radius: 4px; display:block; opacity:.85; }
+  .main { flex:1; padding: 22px 26px; background: var(--paper); overflow:hidden; }
+  .top { display:flex; align-items:center; justify-content:space-between; margin-bottom: 18px; }
+  .top h1 { font: 800 24px Manrope; letter-spacing:-0.02em; }
+  .top .eb { font: 500 10px "IBM Plex Mono"; letter-spacing:.14em; color: var(--signal-ink); text-transform: uppercase; margin-bottom: 4px; }
+  .seg { display:flex; border:1px solid var(--line2); border-radius: 8px; overflow:hidden; background:#fff; }
+  .seg span { font-size: 12px; padding: 7px 12px; color: var(--graphite); }
+  .seg span.on { background: var(--ink); color:#fff; font-weight: 600; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .kpi .l { font-size: 11.5px; color: var(--graphite); font-weight: 500; }
+  .kpi .v { font: 800 26px Manrope; letter-spacing: -0.02em; margin-top: 6px; }
+  .kpi .d { font: 500 11px "IBM Plex Mono"; margin-top: 4px; }
+  .up { color: var(--good); } .down { color: var(--signal-ink); }
+  .bar2 { height: 6px; background: var(--line); border-radius: 9px; margin-top: 10px; overflow:hidden; } .bar2 > div { height:100%; background: var(--signal); border-radius: 9px; }
+  .row2 { display:grid; grid-template-columns: 1.65fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .ch-title { display:flex; justify-content:space-between; align-items:center; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .legend { display:flex; gap:12px; font-size: 11px; color: var(--graphite); font-weight: 500; } .legend i { display:inline-block; width:10px; height:3px; margin-right:5px; vertical-align: middle; }
+  table { width:100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align:left; font: 500 10.5px "IBM Plex Mono"; color: var(--graphite); letter-spacing: .06em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+  .pill { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; display:inline-block; }
+  .p-good { background:#E6F4EC; color: var(--good); } .p-warn { background:#FBF1DF; color: var(--warn); } .p-bad { background:#FDE9E1; color: var(--signal-ink); }
+  .av { width: 28px; height: 28px; border-radius: 50%; background: var(--line); display:inline-flex; align-items:center; justify-content:center; font: 700 11px Manrope; color: var(--graphite); flex-shrink:0; }
+
+  /* phone */
+  .phone { position:absolute; width: 300px; height: 620px; background: var(--ink); border-radius: 44px; padding: 10px; box-shadow: 0 50px 90px -30px rgba(17,17,17,.5); }
+  .phone .scr { width:100%; height:100%; border-radius: 35px; background: var(--paper); overflow:hidden; position:relative; }
+  .phone .notch { position:absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; background: var(--ink); border-radius: 20px; z-index: 5; }
+  .phone .sb { height: 46px; display:flex; justify-content:space-between; align-items:flex-end; padding: 0 26px 6px; font: 600 12px Inter; }
+  .phone .pad { padding: 10px 18px; }
+  .phone h2 { font: 800 22px Manrope; letter-spacing:-0.02em; }
+  .phone .tabs { position:absolute; bottom:0; left:0; right:0; height: 64px; background:#fff; border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; }
+  .phone .tabs i { width: 20px; height: 20px; border:1.8px solid var(--graphite); border-radius: 6px; display:block; } .phone .tabs i.on { border-color: var(--signal); background: var(--signal); }
+
+  .headline { position:absolute; left: 64px; top: 70px; width: 560px; z-index: 10; }
+  .headline .eb { font: 500 14px "IBM Plex Mono"; letter-spacing: .16em; color: var(--signal-ink); text-transform: uppercase; }
+  .headline h1 { font: 800 58px/1.03 Manrope; letter-spacing: -0.035em; margin-top: 16px; }
+  .headline h1 em { font-style: normal; color: var(--signal); }
+  .headline p { font-size: 19px; line-height: 1.55; color: var(--graphite); margin-top: 20px; }
+  .chips { display:flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+  .chips span { border:1px solid var(--line2); background:#fff; border-radius: 99px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; display:flex; gap:8px; align-items:center; }
+  .chips span:before { content:""; width:7px; height:7px; background: var(--signal); }
+  .dark { background: var(--ink); color: #fff; }
+  .dark .grid-bg { opacity: .09; background-image: linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px); }
+  .dark .tag, .dark .brandline { color: #a8a8a2; }
+  .dark .headline p { color:#b8b8b2; }
+  .dark .chips span { background: #1c1c1c; border-color:#333; color:#fff; }
+  .dark .zmark { background:#fff; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div id="root"></div>
+<script>
+// ---------- tiny helpers ----------
+const h = (s) => s;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function line(points, w, hgt, color, opts = {}) {
+  const max = opts.max ?? Math.max(...points) * 1.1, min = opts.min ?? 0;
+  const xs = (i) => (i / (points.length - 1)) * w, ys = (v) => hgt - ((v - min) / (max - min)) * hgt;
+  const d = points.map((v, i) => `${i ? "L" : "M"}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(" ");
+  const area = opts.fill ? `<path d="${d} L${w},${hgt} L0,${hgt} Z" fill="${opts.fill}"/>` : "";
+  const dash = opts.dash ? `stroke-dasharray="5 5"` : "";
+  const dot = opts.dot ? `<circle cx="${xs(points.length-1)}" cy="${ys(points.at(-1))}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2.5"/>` : "";
+  return `${area}<path d="${d}" fill="none" stroke="${color}" stroke-width="${opts.sw ?? 2.5}" stroke-linejoin="round" stroke-linecap="round" ${dash}/>${dot}`;
+}
+function gridlines(w, hgt, n = 4) { let s = ""; for (let i = 0; i <= n; i++) { const y = (i / n) * hgt; s += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="#ECECE8"/>`; } return s; }
+function bars(vals, w, hgt, color, opts = {}) {
+  const max = opts.max ?? Math.max(...vals) * 1.15, bw = w / vals.length;
+  return vals.map((v, i) => { const bh = (v / max) * hgt; const c = typeof color === "function" ? color(i, v) : color; return `<rect x="${(i * bw + bw * 0.2).toFixed(1)}" y="${(hgt - bh).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${c}"/>`; }).join("");
+}
+function donut(pct, size, color, track = "#ECECE8", sw = 12) {
+  const r = (size - sw) / 2, c = 2 * Math.PI * r;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${track}" stroke-width="${sw}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(c*pct).toFixed(1)} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`;
+}
+const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const tag = (name) => `<div class="tag"><i></i>Concept mockup · sample data</div><div class="brandline"><span class="zmark">Z</span>${name} · designed by Z.Dev</div>`;
+const side = (brand, mark, items, on) => `<div class="side"><div class="logo"><span class="m">${mark}</span>${brand}</div>${items.map((g) => typeof g === "string" ? `<div class="sec">${g}</div>` : `<div class="it ${g[0] === on ? "on" : ""}"><i></i>${g[0]}</div>`).join("")}</div>`;
+const win = (style, url, inner) => `<div class="win" style="${style}"><div class="bar"><b></b><b></b><b></b><div class="url">${url}</div></div>${inner}</div>`;
+
+// ---------- KALESA GOpro: KPI performance ----------
+const kSide = (on) => side("Kalesa GOpro", "K", ["Performance", ["Overview"], ["Scorecards"], ["Teams"], ["Goals"], "Insights", ["Reports"], ["Benchmarks"], "Setup", ["KPI library"], ["People"]], on);
+function kOverview() {
+  seed = 11;
+  const actual = [62,66,64,70,73,71,76,79,78,82,84,86], target = [65,67,69,71,73,75,77,79,81,83,85,87];
+  return `<div class="app">${kSide("Overview")}<div class="main">
+    <div class="top"><div><div class="eb">Performance overview</div><h1>Company scorecard</h1></div>
+      <div style="display:flex;gap:10px"><div class="seg"><span>Week</span><span>Month</span><span class="on">Quarter</span><span>Year</span></div><div class="seg"><span>All regions ▾</span></div></div></div>
+    <div class="kpis">
+      ${[["Overall KPI attainment","86%","▲ 4.2 pts vs last qtr","up",86],["Goals on track","24 / 31","▲ 3 goals","up",77],["Avg. team score","7.8","▲ 0.4","up",78],["Goals at risk","5","▼ 2 goals","down",16]].map(([l,v,d,c,p]) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d ${c}">${d}</div><div class="bar2"><div style="width:${p}%"></div></div></div>`).join("")}
+    </div>
+    <div class="row2">
+      <div class="card"><div class="ch-title">KPI attainment vs target<div class="legend"><span><i style="background:#FF5A1F"></i>Actual</span><span><i style="background:#111"></i>Target</span></div></div>
+        <svg width="100%" height="200" viewBox="0 0 700 200" preserveAspectRatio="none">${gridlines(700,190)}${line(target,700,190,"#111",{min:50,max:95,dash:true,sw:2})}${line(actual,700,190,"#FF5A1F",{min:50,max:95,fill:"rgba(255,90,31,.08)",dot:true})}</svg>
+        <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:#5C5C58;margin-top:6px">${months.map(m=>`<span>${m}</span>`).join("")}</div></div>
+      <div class="card"><div class="ch-title">Score by department</div>
+        ${[["Sales",88],["Operations",81],["Customer care",92],["Finance",74],["Marketing",69]].map(([n,v]) => `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${n}</span><span class="mono" style="font-weight:600">${v}%</span></div><div class="bar2" style="margin-top:6px"><div style="width:${v}%;background:${v<75?"#C2410C":v>85?"#111":"#FF5A1F"}"></div></div></div>`).join("")}
+      </div>
+    </div>
+    <div class="card"><table><tr><th>KPI</th><th>Owner</th><th>Target</th><th>Actual</th><th>Trend</th><th>Status</th></tr>
+      ${[["Monthly revenue target","Sales team","100%","94%","p-warn","At risk"],["First-response time","Customer care","< 2h","1.4h","p-good","On track"],["Order fulfilment rate","Operations","98%","98.6%","p-good","On track"],["Lead conversion","Marketing","18%","12%","p-bad","Off track"]].map(([k,o,t,a,pc,ps],i) => { seed = 30+i; const pts = Array.from({length:10},()=>40+rnd()*40); return `<tr><td style="font-weight:600">${k}</td><td style="color:#5C5C58">${o}</td><td class="mono">${t}</td><td class="mono" style="font-weight:600">${a}</td><td><svg width="90" height="22" viewBox="0 0 90 22">${line(pts,90,20,pc==="p-bad"?"#C2410C":"#111",{sw:1.6,min:30,max:85})}</svg></td><td><span class="pill ${pc}">${ps}</span></td></tr>`; }).join("")}
+    </table></div>
+  </div></div>`;
+}
+function kPhone() {
+  return `<div class="scr"><div class="notch"></div><div class="sb"><span>9:41</span><span>●●●</span></div><div class="pad">
+    <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#C2410C">MY SCORECARD · Q3</div><h2 style="margin-top:4px">Good morning</h2>
+    <div class="card" style="margin-top:14px;display:flex;align-items:center;gap:14px"><div style="position:relative">${donut(.82,86,"#FF5A1F")}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 20px Manrope">82%</div></div><div><div style="font-size:12px;color:#5C5C58">Personal KPI score</div><div class="up mono" style="font-size:11px;margin-top:4px">▲ 6 pts this quarter</div></div></div>
+    ${[["Client visits","18 / 20",90],["New accounts","4 / 6",66],["Quality audits","100%",100]].map(([n,v,p]) => `<div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:13px"><b style="font-weight:600">${n}</b><span class="mono" style="font-size:12px">${v}</span></div><div class="bar2"><div style="width:${p}%"></div></div></div>`).join("")}
+    <div class="card dark" style="margin-top:10px;background:#111;color:#fff;border-color:#111"><div style="font-size:11px;color:#b8b8b2">Next check-in</div><div style="font-weight:600;font-size:14px;margin-top:4px">Quarterly review · Thu 10:00</div></div>
+  </div><div class="tabs"><i class="on"></i><i></i><i></i><i></i></div></div>`;
+}
+function kTeams() {
+  seed = 99;
+  const teams = ["Team Alpha","Team Bravo","Team Charlie","Team Delta","Team Echo","Team Foxtrot"];
+  return `<div class="app">${kSide("Teams")}<div class="main">
+    <div class="top"><div><div class="eb">Teams · Q3</div><h1>Team performance</h1></div><div class="seg"><span class="on">Leaderboard</span><span>Matrix</span><span>Goals</span></div></div>
+    <div class="row2" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="ch-title">Team ranking</div>
+        ${teams.map((t,i) => { const v = 94 - i*5 - Math.round(rnd()*3); return `<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #E4E4E0"><span class="mono" style="width:22px;color:${i<3?"#C2410C":"#5C5C58"};font-weight:600">${String(i+1).padStart(2,"0")}</span><span class="av">${t.split(" ")[1][0]}</span><span style="flex:1;font-weight:600;font-size:13px;white-space:nowrap">${t}</span><div class="bar2" style="width:120px;margin:0"><div style="width:${v}%;background:${i===0?"#FF5A1F":"#111"}"></div></div><span class="mono" style="width:44px;text-align:right;font-weight:600;font-size:12.5px">${v}%</span></div>`; }).join("")}
+      </div>
+      <div class="card"><div class="ch-title">Goals completed per month<div class="legend"><span><i style="background:#111"></i>Completed</span><span><i style="background:#FF5A1F"></i>This month</span></div></div>
+        <svg width="100%" height="250" viewBox="0 0 560 250" preserveAspectRatio="none">${gridlines(560,240)}${bars([14,17,15,19,22,21,24,23,26],560,240,(i)=> i===8?"#FF5A1F":"#111",{max:30})}</svg>
+        <div class="mono" style="display:flex;justify-content:space-around;font-size:10.5px;color:#5C5C58;margin-top:6px">${months.slice(0,9).map(m=>`<span>${m}</span>`).join("")}</div></div>
+    </div>
+    <div class="kpis">${[["Check-ins completed","128","▲ 18","up"],["Avg. goal progress","74%","▲ 5 pts","up"],["Overdue reviews","3","▼ 4","up"],["Coaching notes","56","▲ 12","up"]].map(([l,v,d,c]) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d ${c}">${d}</div></div>`).join("")}</div>
+    <div class="card"><div class="ch-title">Upcoming reviews<span class="mono" style="font-size:11px;color:#5C5C58">Next 7 days</span></div>
+      ${[["Mon","Team Delta · monthly check-in","Lead A"],["Wed","Team Echo · goal reset","Lead B"],["Fri","Leadership · quarterly review","Leadership"]].map(([d,t,o]) => `<div style="display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #E4E4E0"><span class="mono" style="width:40px;font-weight:600">${d}</span><span style="flex:1;font-size:13px;font-weight:600">${t}</span><span style="font-size:12px;color:#5C5C58">${o}</span></div>`).join("")}</div>
+  </div></div>`;
+}
+
+// ---------- NatWin: gym, trainers & clients ----------
+const nSide = (on) => side("NatWin", "N", ["Studio", ["Today"], ["Schedule"], ["Members"], ["Trainers"], "Programs", ["Workout plans"], ["Progress"], "Business", ["Memberships"], ["Reports"]], on);
+function nToday() {
+  seed = 5;
+  const sessions = [["07:00","Strength fundamentals","Coach A · Room 1","8 / 10","p-good"],["08:30","1:1 personal training","Coach B · Floor","Member 014","p-warn"],["12:15","HIIT express","Coach C · Room 2","12 / 12","p-bad"],["17:30","Mobility & core","Coach A · Room 1","6 / 10","p-good"],["19:00","Boxing conditioning","Coach D · Studio","9 / 14","p-good"]];
+  return `<div class="app">${nSide("Today")}<div class="main">
+    <div class="top"><div><div class="eb">Thursday · Studio overview</div><h1>Today at the gym</h1></div><div style="display:flex;gap:10px"><div class="seg"><span class="on">Today</span><span>Week</span><span>Month</span></div><div class="seg"><span style="background:#FF5A1F;color:#111;font-weight:700">+ New booking</span></div></div></div>
+    <div class="kpis">${[["Active members","1,240","▲ 38 this month","up"],["Check-ins today","186","▲ 12% vs last Thu","up"],["Sessions booked","42","6 spots left","up"],["Renewals due","17","This week","down"]].map(([l,v,d,c]) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d ${c}">${d}</div></div>`).join("")}</div>
+    <div class="row2" style="grid-template-columns:1.2fr 1fr">
+      <div class="card"><div class="ch-title">Today's sessions<span class="mono" style="font-size:11px;color:#5C5C58">5 classes · 1 private</span></div>
+        ${sessions.map(([t,n,c,cap,pc]) => `<div style="display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #E4E4E0"><span class="mono" style="font-weight:600;width:48px">${t}</span><span style="width:4px;height:34px;border-radius:4px;background:${pc==="p-bad"?"#FF5A1F":"#111"}"></span><div style="flex:1"><div style="font-weight:600;font-size:13px">${n}</div><div style="font-size:11.5px;color:#5C5C58">${c}</div></div><span class="pill ${pc}">${pc==="p-bad"?"Full":cap}</span></div>`).join("")}
+      </div>
+      <div class="card"><div class="ch-title">Check-ins this week<div class="legend"><span><i style="background:#FF5A1F"></i>Today</span></div></div>
+        <svg width="100%" height="190" viewBox="0 0 420 190" preserveAspectRatio="none">${gridlines(420,180)}${bars([142,168,155,186,0,0,0].map((v,i)=> i<4?v:90+i*10),420,180,(i)=> i===3?"#FF5A1F":i>3?"#E4E4E0":"#111",{max:210})}</svg>
+        <div class="mono" style="display:flex;justify-content:space-around;font-size:10.5px;color:#5C5C58;margin-top:6px">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(m=>`<span>${m}</span>`).join("")}</div>
+        <div style="display:flex;gap:10px;margin-top:14px">${[["Peak hour","18:00"],["Avg. visit","64 min"]].map(([a,b])=>`<div style="flex:1;background:#F5F5F2;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#5C5C58">${a}</div><div style="font:800 18px Manrope;margin-top:2px">${b}</div></div>`).join("")}</div>
+      </div>
+    </div>
+    <div class="row2" style="grid-template-columns:1.2fr 1fr">
+      <div class="card"><table><tr><th>Member</th><th>Plan</th><th>Trainer</th><th>Last visit</th><th>Status</th></tr>
+        ${[["Member 021","Strength · 12 wk","Coach A","Today","p-good","Active"],["Member 087","Weight loss","Coach B","2 days ago","p-good","Active"],["Member 112","Mobility","Coach A","9 days ago","p-warn","Check in"],["Member 045","Boxing","Coach D","Today","p-good","Active"]].map(([m,p,t,l,pc,ps]) => `<tr><td style="font-weight:600"><span class="av" style="width:24px;height:24px;margin-right:8px;font-size:10px">${m.slice(-2)}</span>${m}</td><td style="color:#5C5C58">${p}</td><td>${t}</td><td class="mono" style="font-size:11.5px">${l}</td><td><span class="pill ${pc}">${ps}</span></td></tr>`).join("")}
+      </table></div>
+      <div class="card" style="display:flex;gap:18px;align-items:center"><div style="position:relative">${donut(.68,130,"#FF5A1F","#111",16)}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font:800 22px Manrope">68%</div><div style="font-size:10.5px;color:#5C5C58">monthly</div></div></div>
+        <div style="flex:1"><div class="ch-title">Membership mix</div>${[["Monthly","68%","#FF5A1F"],["Annual","24%","#111"],["Class packs","8%","#D4D4CF"]].map(([a,b,c])=>`<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0"><i style="width:10px;height:10px;border-radius:3px;background:${c}"></i><span style="flex:1">${a}</span><span class="mono" style="font-weight:600">${b}</span></div>`).join("")}</div></div>
+    </div>
+  </div></div>`;
+}
+function nPhoneWorkout() {
+  return `<div class="scr"><div class="notch"></div><div class="sb"><span>9:41</span><span>●●●</span></div><div class="pad">
+    <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#C2410C">DAY 3 · UPPER BODY</div><h2 style="margin-top:4px">Today's workout</h2>
+    <div style="display:flex;gap:8px;margin-top:12px">${[["45","min"],["6","exercises"],["~380","kcal"]].map(([a,b])=>`<div class="card" style="flex:1;padding:10px;text-align:center"><div style="font:800 18px Manrope">${a}</div><div style="font-size:10.5px;color:#5C5C58">${b}</div></div>`).join("")}</div>
+    ${[["Bench press","4 × 8",true],["Bent-over row","4 × 10",true],["Shoulder press","3 × 10",false],["Lat pulldown","3 × 12",false],["Plank","3 × 45s",false]].map(([n,s,d]) => `<div class="card" style="margin-top:8px;display:flex;align-items:center;gap:12px;padding:11px 14px"><span style="width:22px;height:22px;border-radius:6px;${d?"background:#111;color:#fff":"border:1.6px solid #D4D4CF"};display:flex;align-items:center;justify-content:center;font-size:12px">${d?"✓":""}</span><span style="flex:1;font-weight:600;font-size:13.5px;${d?"color:#5C5C58;text-decoration:line-through":""}">${n}</span><span class="mono" style="font-size:12px">${s}</span></div>`).join("")}
+    <div style="margin-top:12px;background:#FF5A1F;border-radius:12px;padding:13px;text-align:center;font-weight:700;font-size:14px">Start next set</div>
+  </div><div class="tabs"><i></i><i class="on"></i><i></i><i></i></div></div>`;
+}
+function nPhoneProgress() {
+  const pts = [82,81.4,80.9,80.1,79.8,79,78.6,78.1];
+  return `<div class="scr"><div class="notch"></div><div class="sb"><span>9:41</span><span>●●●</span></div><div class="pad">
+    <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#C2410C">MY PROGRESS</div><h2 style="margin-top:4px">8-week program</h2>
+    <div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:12px;color:#5C5C58"><span>Body weight (kg)</span><span class="up mono">▼ 3.9</span></div>
+      <svg width="100%" height="110" viewBox="0 0 240 110" preserveAspectRatio="none">${line(pts,240,100,"#FF5A1F",{min:76,max:83,fill:"rgba(255,90,31,.1)",dot:true})}</svg></div>
+    <div style="display:flex;gap:8px;margin-top:8px">${[["Workouts","22"],["Streak","9 days"]].map(([a,b])=>`<div class="card" style="flex:1;padding:12px"><div style="font-size:11px;color:#5C5C58">${a}</div><div style="font:800 20px Manrope;margin-top:2px">${b}</div></div>`).join("")}</div>
+    <div class="card" style="margin-top:8px"><div style="font-size:12px;font-weight:600;margin-bottom:8px">This week</div><div style="display:flex;justify-content:space-between">${["M","T","W","T","F","S","S"].map((d,i)=>`<div style="text-align:center"><div style="width:26px;height:26px;border-radius:8px;${i<4?"background:#111":"background:#ECECE8"}${i===3?";background:#FF5A1F":""}"></div><div class="mono" style="font-size:10px;color:#5C5C58;margin-top:4px">${d}</div></div>`).join("")}</div></div>
+    <div class="card" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span class="av" style="background:#111;color:#fff">C</span><div style="flex:1"><div style="font-size:12.5px;font-weight:600">Your coach</div><div style="font-size:11px;color:#5C5C58">"Great week, keep the pace."</div></div></div>
+  </div><div class="tabs"><i></i><i></i><i class="on"></i><i></i></div></div>`;
+}
+function nPhoneBook() {
+  return `<div class="scr"><div class="notch"></div><div class="sb"><span>9:41</span><span>●●●</span></div><div class="pad">
+    <div class="mono" style="font-size:10px;letter-spacing:.14em;color:#C2410C">BOOK A SESSION</div><h2 style="margin-top:4px">Classes</h2>
+    <div style="display:flex;gap:6px;margin-top:12px">${["Mon 9","Tue 10","Wed 11","Thu 12","Fri 13"].map((d,i)=>`<div style="flex:1;text-align:center;padding:8px 0;border-radius:10px;${i===3?"background:#111;color:#fff":"background:#fff;border:1px solid #E4E4E0"}"><div style="font-size:10px">${d.split(" ")[0]}</div><div style="font:800 16px Manrope">${d.split(" ")[1]}</div></div>`).join("")}</div>
+    ${[["07:00","Strength fundamentals","2 spots",false],["12:15","HIIT express","Full",true],["17:30","Mobility & core","4 spots",false],["19:00","Boxing conditioning","5 spots",false]].map(([t,n,s,f]) => `<div class="card" style="margin-top:8px;padding:12px 14px"><div style="display:flex;justify-content:space-between"><span class="mono" style="font-weight:600;font-size:12px">${t}</span><span class="pill ${f?"p-bad":"p-good"}">${s}</span></div><div style="font-weight:600;font-size:14px;margin-top:4px">${n}</div><div style="font-size:11px;color:#5C5C58;margin-top:2px">${f?"Join the waitlist":"Tap to book"}</div></div>`).join("")}
+  </div><div class="tabs"><i></i><i></i><i></i><i class="on"></i></div></div>`;
+}
+
+// ---------- compositions ----------
+const shots = {
+  "kalesa-1": () => { document.body.classList.add("dark"); return `
+    <div class="headline"><div class="eb">Kalesa GOpro · KPI management</div><h1>Every goal.<br/>Every team.<br/>One <em>scorecard</em>.</h1>
+      <p>Track KPIs, goals and team performance in one place, from company targets down to each person's scorecard.</p>
+      <div class="chips"><span>Live scorecards</span><span>Team leaderboards</span><span>Goal tracking</span></div></div>
+    ${win("left:640px;top:96px;width:1120px;height:760px", "app.kalesa-gopro · overview", kOverview())}
+    <div class="phone" style="left:380px;top:440px;transform:rotate(-4deg)">${kPhone()}</div>
+    ${tag("Kalesa GOpro")}`; },
+  "kalesa-2": () => `${win("left:64px;top:56px;width:1472px;height:880px", "app.kalesa-gopro · overview", kOverview())}${tag("Kalesa GOpro")}`,
+  "kalesa-3": () => `
+    <div class="headline" style="top:80px;width:540px"><div class="eb">Team performance</div><h1>See who's <em>on track</em>, before the quarter ends.</h1>
+      <p>Leaderboards, check-ins and goal progress for every team, with the person's own scorecard in their pocket.</p></div>
+    ${win("left:640px;top:80px;width:1100px;height:740px", "app.kalesa-gopro · teams", kTeams())}
+    <div class="phone" style="left:380px;top:440px;transform:rotate(-4deg)">${kPhone()}</div>
+    ${tag("Kalesa GOpro")}`,
+  "natwin-1": () => { document.body.classList.add("dark"); return `
+    <div class="headline"><div class="eb">NatWin · gym & trainer platform</div><h1>Run the gym.<br/>Coach the <em>members</em>.</h1>
+      <p>Classes, bookings, trainers and member progress in one platform, with an app your members actually open.</p>
+      <div class="chips"><span>Class booking</span><span>Workout plans</span><span>Member progress</span></div></div>
+    ${win("left:640px;top:96px;width:1120px;height:760px", "app.natwin · today", nToday())}
+    <div class="phone" style="left:380px;top:440px;transform:rotate(-4deg)">${nPhoneWorkout()}</div>
+    ${tag("NatWin")}`; },
+  "natwin-2": () => `${win("left:64px;top:56px;width:1472px;height:880px", "app.natwin · today", nToday())}${tag("NatWin")}`,
+  "natwin-3": () => `
+    <div class="headline" style="top:120px;width:470px"><div class="eb">The member app</div><h1>Plans, progress and <em>booking</em> in one tap.</h1>
+      <p>Members follow their trainer's plan, see their progress week by week and book classes in seconds.</p></div>
+    <div class="phone" style="left:600px;top:150px;transform:rotate(-5deg)">${nPhoneBook()}</div>
+    <div class="phone" style="left:910px;top:110px;z-index:3">${nPhoneWorkout()}</div>
+    <div class="phone" style="left:1220px;top:150px;transform:rotate(5deg)">${nPhoneProgress()}</div>
+    ${tag("NatWin")}`,
+};
+document.getElementById("root").innerHTML = shots[new URLSearchParams(location.search).get("s")]();
+</script>
+</body>
+</html>

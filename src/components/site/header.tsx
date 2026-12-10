@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { KeyIcon } from "@/components/site/portal-access";
 
@@ -44,9 +44,34 @@ function NavLink(item: { href: string; label: string }) {
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Open menu: lock the page behind it and let Escape close it.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur">
+    <header
+      className={`sticky top-0 z-40 border-b bg-paper/85 backdrop-blur transition-[border-color,box-shadow] duration-300 ${
+        scrolled || open ? "border-line shadow-[0_8px_24px_-18px_rgba(17,17,17,0.35)]" : "border-transparent"
+      }`}
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         <Link href="/" aria-label="Z.Dev home" onClick={() => setOpen(false)}>
           <Logo />
@@ -90,7 +115,20 @@ export function Header() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line bg-paper px-5 pb-6 pt-2 md:hidden">
+        <button
+          type="button"
+          aria-label="Close menu"
+          tabIndex={-1}
+          onClick={() => setOpen(false)}
+          className="animate-fade-in fixed inset-x-0 bottom-0 top-16 bg-ink/40 backdrop-blur-[2px] md:hidden"
+        />
+      )}
+      {open && (
+        <nav
+          id="mobile-nav"
+          aria-label="Mobile"
+          className="animate-drop-in stagger absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-paper px-5 pb-6 pt-2 shadow-xl md:hidden"
+        >
           {[...nav, { href: "/contact", label: "Contact" }].map((item) => (
             <Link
               key={item.href}

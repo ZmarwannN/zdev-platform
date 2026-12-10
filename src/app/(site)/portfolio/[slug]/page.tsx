@@ -53,10 +53,15 @@ async function ProjectDetail({ params }: { params: Promise<Params> }) {
           <div className="space-y-10">
             {p.images.length > 0 ? (
               <div className="grid gap-4">
-                {p.images.map((src) => (
+                {p.images.map((src, i) => {
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt={`${p.name} screenshot`} className="w-full rounded-card border border-line" />
-                ))}
+                  const img = <img src={src} alt={`${p.name} screenshot ${i + 1}`} className="w-full rounded-card border border-line" />;
+                  return (
+                    <div key={src} className={i === 0 ? "" : "reveal"}>
+                      {img}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="grid-bg flex aspect-[16/9] items-center justify-center rounded-card border border-line bg-surface">
