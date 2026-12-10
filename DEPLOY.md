@@ -49,7 +49,7 @@ It also pins the app to Vercel's Washington, D.C. region (`iad1`), next to the d
    |---|---|
    | `DATABASE_URL` | the **POOLED** string from Part A |
    | `DATABASE_URL_UNPOOLED` | the **DIRECT** string from Part A |
-   | `NEXT_PUBLIC_SITE_URL` | `https://zdev.vercel.app` (your project name; no trailing slash) |
+   | `NEXT_PUBLIC_SITE_URL` | your site's address, e.g. `https://zdev-platform.vercel.app` (optional on Vercel: invite and reset links use the production domain Vercel reports, so a wrong value here can't break them) |
    | `OWNER_EMAIL` | the email you'll sign in with |
    | `OWNER_NAME` | your full name, as it should appear in the portal |
    | `OWNER_PASSWORD` | 12+ characters, not a common or leaked password |
@@ -58,8 +58,7 @@ It also pins the app to Vercel's Washington, D.C. region (`iad1`), next to the d
    - `All migrations have been successfully applied.`
    - `Owner created: ZDEV-EMP-0001 (…)`
    - then the deploy finishes with **Congratulations!**
-7. Click **Continue to Dashboard**. Under **Domains** you'll see the real address. If it isn't exactly what you put in `NEXT_PUBLIC_SITE_URL`:
-   **Settings → Environment Variables →** edit `NEXT_PUBLIC_SITE_URL` → **Save**, then **Deployments → ⋯ on the top deployment → Redeploy → Redeploy**.
+7. Click **Continue to Dashboard**. Under **Domains** you'll see the real address. Invite and password-reset links are built from that production domain automatically (Vercel's `VERCEL_PROJECT_PRODUCTION_URL`), so they keep working even if `NEXT_PUBLIC_SITE_URL` is different. Keep **Settings → Environment Variables → Automatically expose System Environment Variables** switched on (it is by default).
 
 ## Part C — First sign-in
 
@@ -84,7 +83,7 @@ Without email settings, invitation and reset links are shown in the portal for y
 
 ## Custom domain
 
-**Settings → Domains → Add Domain**, type your domain, and add the DNS records Vercel shows at your registrar. When it says **Valid Configuration**, set `NEXT_PUBLIC_SITE_URL` to `https://yourdomain.com` and redeploy.
+**Settings → Domains → Add Domain**, type your domain, and add the DNS records Vercel shows at your registrar. When it says **Valid Configuration**, redeploy; links switch to the custom domain on their own. (Set `NEXT_PUBLIC_SITE_URL` to `https://yourdomain.com` too, for tidiness.)
 
 ## If no deployment started
 
