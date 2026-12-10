@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
+import { BrandLoader } from "@/components/brand-loader";
 import { PortalShell } from "@/components/portal/shell";
 import { requireUser } from "@/lib/auth/dal";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
@@ -23,14 +24,8 @@ async function Frame({ children }: { children: React.ReactNode }) {
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-dvh bg-paper lg:flex" aria-busy="true">
-          <div className="hidden h-dvh w-64 shrink-0 bg-ink lg:block" />
-          <div className="h-14 border-b border-line lg:hidden" />
-        </div>
-      }
-    >
+    // Shown on a reload or app launch while the session is checked and the shell loads.
+    <Suspense fallback={<BrandLoader fullScreen label="Opening portal" />}>
       <Frame>{children}</Frame>
     </Suspense>
   );

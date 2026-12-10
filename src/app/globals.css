@@ -159,3 +159,41 @@ body {
 .theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
   transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease, fill 300ms ease !important;
 }
+
+/* ───────────── Loader (components/brand-loader.tsx) ─────────────
+   1.6s loop: the tile settles, the Z wipes in left to right, the orange dot drops in, hold, fade. */
+.zl { animation: fade-in 240ms ease-out both; }
+.zl-tile { transform-box: fill-box; transform-origin: center; animation: zl-tile 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; }
+.zl-z { animation: zl-z 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.zl-dot { transform-box: fill-box; transform-origin: center; animation: zl-dot 1.6s cubic-bezier(0.3, 1.4, 0.5, 1) infinite; }
+.zl-bar::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: var(--color-signal); border-radius: inherit;
+  animation: zl-bar 1.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.zl-dots::after { content: ""; display: inline-block; width: 1.5em; text-align: left; animation: zl-dots 1.2s steps(1) infinite; }
+@keyframes zl-tile {
+  0% { transform: scale(0.86); opacity: 0.4; }
+  18%, 88% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 0.4; }
+}
+@keyframes zl-z {
+  0%, 12% { clip-path: inset(0 100% 0 0); }
+  48%, 88% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+@keyframes zl-dot {
+  0%, 46% { transform: translateY(-260%) scale(0.4); opacity: 0; }
+  62%, 88% { transform: none; opacity: 1; }
+  100% { transform: none; opacity: 0; }
+}
+@keyframes zl-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@keyframes zl-dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}

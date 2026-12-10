@@ -16,7 +16,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { audit } from "../src/lib/audit";
-import { checkNewPassword, hashPassword } from "../src/lib/auth/password";
+import { checkNewPassword, hashPassword, verifyPassword } from "../src/lib/auth/password";
 import { nextPublicId } from "../src/lib/ids";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
@@ -27,7 +27,12 @@ async function main() {
   const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const name = process.env.OWNER_NAME?.trim();
   const password = process.env.OWNER_PASSWORD;
-  const reset = process.env.OWNER_RESET?.trim().toLowerCase() === "yes";
+  // Only production deploys may reset the owner. Preview builds of every pull request run the same
+  // build step (often against the same database) and must never touch the live owner's login.
+  const vercelEnv = process.env.VERCEL_ENV;
+  const resetAsked = process.env.OWNER_RESET?.trim().toLowerCase() === "yes";
+  const reset = resetAsked && (!vercelEnv || vercelEnv === "production");
+  if (resetAsked && !reset) console.log(`OWNER_RESET ignored on a ${vercelEnv} build (production deploys only).`);
   const missing = [!email && "OWNER_EMAIL", !name && "OWNER_NAME", !password && "OWNER_PASSWORD"].filter(Boolean);
   const owner = await db.user.findFirst({ where: { role: "OWNER" }, orderBy: { createdAt: "asc" } });
 
@@ -39,6 +44,20 @@ async function main() {
   if (missing.length) {
     if (ifMissing && !reset) return console.log(`No owner yet; skipping owner setup (missing ${missing.join(", ")}).`);
     throw new Error(`Set ${missing.join(", ")}.`);
+  }
+  // Reset already applied (OWNER_RESET left on): change nothing, and above all keep the owner signed
+  // in. Revoking sessions on every deploy is what signed the owner out after each update.
+  if (
+    owner &&
+    owner.email === email &&
+    owner.name === name &&
+    owner.status === "ACTIVE" &&
+    owner.passwordHash &&
+    (await verifyPassword(owner.passwordHash, password!))
+  ) {
+    return console.log(
+      `Owner login already matches OWNER_*: ${owner.publicId} (${email}); nothing reset. Remove OWNER_RESET and OWNER_PASSWORD from the host.`,
+    );
   }
   const problem = await checkNewPassword(password!, { email: email! });
   if (problem) throw new Error(`OWNER_PASSWORD: ${problem}`);
