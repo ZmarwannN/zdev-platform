@@ -89,14 +89,14 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
               <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Archive project</summary>
               <ActionForm action={archiveProject.bind(null, id)} submitLabel="Archive project" variant="outline" className="mt-4">
                 <label className="flex items-start gap-3 text-sm">
-                  <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
+                  <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-signal-ink" />
                   <span>Hide it from the team and the client. Nothing is deleted and its ID stays reserved.</span>
                 </label>
               </ActionForm>
             </details>
           )}
           {access.archive && me.permissions.has("projects.delete") && (
-            <details className="rounded-card border border-[#e8c4b4] bg-surface p-5">
+            <details className="rounded-card border border-danger-line bg-surface p-5">
               <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Delete project permanently</summary>
               <ActionForm action={deleteProject.bind(null, id)} submitLabel="Delete forever" variant="outline" className="mt-4">
                 <p className="text-sm text-graphite">

@@ -37,7 +37,7 @@ const buttonBase =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 const variants = {
   primary: "bg-signal text-ink hover:bg-[#ff6f3c]",
-  dark: "bg-ink text-paper hover:bg-[#2a2a2a]",
+  dark: "bg-ink text-paper hover:bg-ink/85",
   outline: "border border-line-strong bg-surface text-ink hover:border-ink",
 };
 

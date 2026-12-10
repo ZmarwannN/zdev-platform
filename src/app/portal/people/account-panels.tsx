@@ -70,7 +70,7 @@ export function AccountPanel({ user }: { user: Target }) {
             <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Deactivate account</summary>
             <ActionForm action={setAccountActive.bind(null, user.id, false)} submitLabel="Deactivate" variant="outline" className="mt-4">
               <label className="flex items-start gap-3 text-sm">
-                <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
+                <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-signal-ink" />
                 <span>Sign them out everywhere and block sign-in. Their records and Z.Dev ID are kept, and the ID is never given to anyone else.</span>
               </label>
             </ActionForm>
@@ -103,7 +103,7 @@ export function PermissionsPanel({ user }: { user: { id: string; role: Role; ove
               <li key={p} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                 <span className="min-w-0 text-sm">
                   <span className="font-medium">{PERMISSION_LABELS[p]}</span>
-                  <span className={`ml-2 text-xs ${effective ? "text-[#16653a]" : "text-graphite"}`}>{effective ? "On" : "Off"}</span>
+                  <span className={`ml-2 text-xs ${effective ? "text-good" : "text-graphite"}`}>{effective ? "On" : "Off"}</span>
                 </span>
                 <select
                   name={`perm:${p}`}

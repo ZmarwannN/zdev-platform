@@ -25,7 +25,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     <PageBody>
       <Link href="/portal/finance/invoices" className="text-sm font-medium text-graphite hover:text-ink print:hidden">← Invoices</Link>
       {created === "1" && (
-        <p role="status" className="mt-4 rounded-lg border border-[#16653a]/25 bg-[#e3f5ea] px-3.5 py-2.5 text-sm text-[#16653a] print:hidden">
+        <p role="status" className="mt-4 rounded-lg border border-good/25 bg-good-soft px-3.5 py-2.5 text-sm text-good print:hidden">
           Draft saved. Check it below, then send it to the client.
         </p>
       )}
@@ -46,7 +46,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Delete draft</summary>
                 <ActionForm action={deleteDraftInvoice.bind(null, inv.id)} submitLabel="Delete draft" variant="outline" className="mt-4">
                   <label className="flex items-start gap-3 text-sm">
-                    <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
+                    <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-signal-ink" />
                     <span>Delete this draft. It was never sent, so no number is used.</span>
                   </label>
                 </ActionForm>
@@ -88,7 +88,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                   <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Void invoice</summary>
                   <ActionForm action={voidInvoice.bind(null, inv.id)} submitLabel="Void invoice" variant="outline" className="mt-4">
                     <label className="flex items-start gap-3 text-sm">
-                      <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
+                      <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-signal-ink" />
                       <span>Cancel this invoice. It stays on record as void and its number is never reused.</span>
                     </label>
                   </ActionForm>

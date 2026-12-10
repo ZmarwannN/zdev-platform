@@ -97,7 +97,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               <summary className="cursor-pointer text-sm font-semibold text-signal-ink">Delete task</summary>
               <ActionForm action={deleteTask.bind(null, t.id)} submitLabel="Delete task" variant="outline" className="mt-4">
                 <label className="flex items-start gap-3 text-sm">
-                  <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-[#c2410c]" />
+                  <input type="checkbox" name="confirm" className="mt-0.5 size-5 accent-signal-ink" />
                   <span>Delete this task and its comments. This is recorded in the audit log.</span>
                 </label>
               </ActionForm>

@@ -7,7 +7,7 @@ export function FormMessage({ state }: { state: { status: string; message?: stri
     );
   if (state.status === "success" && state.message)
     return (
-      <p role="status" className="rounded-lg border border-[#16653a]/25 bg-[#e3f5ea] px-3.5 py-2.5 text-sm text-[#16653a]">
+      <p role="status" className="rounded-lg border border-good/25 bg-good-soft px-3.5 py-2.5 text-sm text-good">
         {state.message}
       </p>
     );

@@ -120,7 +120,7 @@ export default async function FounderPage() {
       </section>
 
       {founder.vision && (
-        <section className="bg-ink py-20 text-paper">
+        <section className="keep-dark bg-ink py-20 text-paper">
           <Container>
             <Eyebrow className="text-signal">Vision for Z.Dev</Eyebrow>
             <p className="mt-6 max-w-3xl font-display text-2xl font-bold leading-snug sm:text-3xl whitespace-pre-line">

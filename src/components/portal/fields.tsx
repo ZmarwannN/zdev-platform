@@ -67,7 +67,7 @@ export function SelectField({
 export function Checkbox({ name, label, defaultChecked, hint }: { name: string; label: string; defaultChecked?: boolean; hint?: string }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 size-5 accent-[#111111]" />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 size-5 accent-ink" />
       <span>
         <span className="block text-sm font-semibold">{label}</span>
         {hint && <span className="block text-xs text-graphite">{hint}</span>}

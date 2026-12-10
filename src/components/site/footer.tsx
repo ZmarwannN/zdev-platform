@@ -5,7 +5,7 @@ import { getContactSettings } from "@/lib/content";
 export async function Footer() {
   const contact = await getContactSettings();
   return (
-    <footer className="bg-ink text-paper">
+    <footer className="keep-dark bg-ink text-paper">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo tone="paper" />

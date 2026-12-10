@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { KeyIcon } from "@/components/site/portal-access";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 const nav = [
   { href: "/services", label: "Services" },
@@ -80,24 +81,26 @@ export function Header() {
           {nav.map((item) => (
             <NavLink key={item.href} {...item} />
           ))}
+          <ThemeSwitch className="ml-3 !size-10" />
           <Link
             href="/login"
-            className="ml-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong px-3.5 text-sm font-semibold transition hover:border-ink"
+            className="ml-2 inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong px-3.5 text-sm font-semibold transition hover:border-ink"
           >
             <KeyIcon className="size-4 text-signal-ink" />
             Sign in
           </Link>
           <Link
             href="/contact"
-            className="ml-2 inline-flex min-h-10 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-paper hover:bg-[#2a2a2a]"
+            className="ml-2 inline-flex min-h-10 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-paper hover:bg-ink/85"
           >
             Start a project
           </Link>
         </nav>
+        <ThemeSwitch className="ml-auto mr-2 md:hidden" />
         <Link
           href="/login"
           aria-label="Team and client sign-in"
-          className="ml-auto mr-2 inline-flex size-11 items-center justify-center rounded-lg border border-line-strong md:hidden"
+          className="mr-2 inline-flex size-11 items-center justify-center rounded-lg border border-line-strong md:hidden"
         >
           <KeyIcon className="size-5 text-signal-ink" />
         </Link>

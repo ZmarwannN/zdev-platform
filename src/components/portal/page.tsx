@@ -45,8 +45,8 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
   const cls = {
     neutral: "bg-line text-graphite",
     signal: "bg-signal-soft text-signal-ink",
-    good: "bg-[#e3f5ea] text-[#16653a]",
-    info: "bg-[#e8ecfb] text-[#2f3f9e]",
+    good: "bg-good-soft text-good",
+    info: "bg-info-soft text-info",
   }[tone];
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{children}</span>;
 }

@@ -16,7 +16,7 @@ async function Gate({ searchParams }: { searchParams: Search }) {
   return (
     <>
       {reset === "1" && (
-        <p role="status" className="mb-5 rounded-lg border border-[#16653a]/25 bg-[#e3f5ea] px-3.5 py-2.5 text-sm text-[#16653a]">
+        <p role="status" className="mb-5 rounded-lg border border-good/25 bg-good-soft px-3.5 py-2.5 text-sm text-good">
           Password changed. Sign in with your new password.
         </p>
       )}

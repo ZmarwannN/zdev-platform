@@ -9,10 +9,10 @@ export function ReviewForm({ action, what, id }: { action: FormAction; what: str
         <legend className="text-sm font-semibold">Your decision on this {what}</legend>
         <div className="mt-2 flex flex-wrap gap-3">
           <label className="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm">
-            <input type="radio" name="decision" value="approve" required className="size-4 accent-[#111111]" /> Approve
+            <input type="radio" name="decision" value="approve" required className="size-4 accent-ink" /> Approve
           </label>
           <label className="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm">
-            <input type="radio" name="decision" value="changes" className="size-4 accent-[#111111]" /> Ask for changes
+            <input type="radio" name="decision" value="changes" className="size-4 accent-ink" /> Ask for changes
           </label>
         </div>
       </fieldset>
