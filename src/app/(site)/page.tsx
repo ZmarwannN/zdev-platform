@@ -130,7 +130,7 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      <section className="bg-ink py-20 text-paper sm:py-24">
+      <section className="keep-dark bg-ink py-20 text-paper sm:py-24">
         <Container>
           <Eyebrow className="text-signal">How we work</Eyebrow>
           <h2 className="mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl">

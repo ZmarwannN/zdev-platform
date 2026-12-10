@@ -4,7 +4,7 @@ export function CtaBand() {
   return (
     <section className="py-20">
       <Container>
-        <div className="relative overflow-hidden rounded-card bg-ink px-6 py-14 text-paper sm:px-12">
+        <div className="relative overflow-hidden keep-dark rounded-card bg-ink px-6 py-14 text-paper sm:px-12">
           <div className="absolute -right-10 -top-10 size-40 rotate-12 bg-signal/90" aria-hidden="true" />
           <div className="relative max-w-2xl">
             <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Have a system in mind?</h2>

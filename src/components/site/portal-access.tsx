@@ -6,7 +6,7 @@ export function PortalAccessCard({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/login"
-      className={`group relative flex max-w-md items-center gap-4 overflow-hidden rounded-card border border-ink bg-ink p-3 pr-4 text-paper shadow-[0_1px_0_#000] transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(17,17,17,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-paper ${className}`}
+      className={`keep-dark group relative flex max-w-md items-center gap-4 overflow-hidden rounded-card border border-ink bg-ink p-3 pr-4 text-paper shadow-[0_1px_0_#000] transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(17,17,17,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-paper ${className}`}
     >
       <span
         aria-hidden="true"

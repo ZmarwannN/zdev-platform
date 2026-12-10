@@ -11,6 +11,11 @@
   --color-signal: #ff5a1f;
   --color-signal-ink: #c2410c; /* orange for small text on light grounds (AA) */
   --color-signal-soft: #ffe8dd;
+  --color-good: #16653a;
+  --color-good-soft: #e3f5ea;
+  --color-info: #2f3f9e;
+  --color-info-soft: #e8ecfb;
+  --color-danger-line: #e8c4b4;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, sans-serif;
@@ -34,6 +39,42 @@
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
   }
+}
+
+/* ───────────── Dark mode ─────────────
+   Follows the device by default; the header/sidebar switch stores an explicit choice in
+   localStorage ("zdev.theme") and sets <html data-theme>, before first paint (see layout.tsx).
+   Dark Monolith: near-black paper, raised graphite surfaces, light ink, same signal orange. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #0e0e0d;
+  --color-surface: #171716;
+  --color-ink: #f2f2ee;
+  --color-graphite: #a3a39d;
+  --color-line: #2a2a28;
+  --color-line-strong: #3d3d3a;
+  --color-signal-ink: #ff8a5c; /* small orange text on dark grounds (AA) */
+  --color-signal-soft: #3a1d12;
+  --color-good: #6fd6a0;
+  --color-good-soft: #10291c;
+  --color-info: #a9b6ff;
+  --color-info-soft: #1a2042;
+  --color-danger-line: #5c3324;
+}
+/* Blocks that are dark in the light theme (sidebar, footer, feature bands) keep their light-theme
+   palette in dark mode, lifted a step so they still read as separate surfaces. */
+:root[data-theme="dark"] .keep-dark {
+  --color-paper: #f5f5f2;
+  --color-surface: #ffffff;
+  --color-ink: #1c1c1b;
+  --color-graphite: #5c5c58;
+  --color-line: #e4e4e0;
+  --color-line-strong: #d4d4d0;
+  --color-signal-ink: #c2410c;
+  box-shadow: inset 0 0 0 1px #2a2a28;
 }
 
 html { scroll-behavior: smooth; }
@@ -112,4 +153,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reveal { animation: none !important; }
   .lift:hover { transform: none; }
+}
+
+/* Smooth colour change while the theme switch is used (class set for ~350ms). */
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease, fill 300ms ease !important;
 }

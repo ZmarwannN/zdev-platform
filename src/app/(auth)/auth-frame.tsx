@@ -6,7 +6,7 @@ import { Logo } from "@/components/logo";
 export function AuthFrame({ title, intro, children, footer }: { title: string; intro?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-ink p-12 text-paper lg:flex">
+      <div className="hidden keep-dark flex-col justify-between bg-ink p-12 text-paper lg:flex">
         <Link href="/" aria-label="Z.Dev home">
           <Logo tone="paper" />
         </Link>

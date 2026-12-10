@@ -61,7 +61,7 @@ export async function FilesPanel({
           </div>
           {!asClient && hasClient && (
             <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" name="visibility" value="CLIENT" className="size-5 accent-[#111111]" />
+              <input type="checkbox" name="visibility" value="CLIENT" className="size-5 accent-ink" />
               Share with the client
             </label>
           )}

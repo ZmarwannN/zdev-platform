@@ -60,7 +60,7 @@ async function ServiceDetail({ params }: { params: Promise<Params> }) {
             )}
           </div>
           <aside className="space-y-6">
-            <Card className="bg-ink p-8 text-paper">
+            <Card className="keep-dark bg-ink p-8 text-paper">
               <h2 className="font-display text-xl font-bold">Interested in {service.title.toLowerCase()}?</h2>
               <p className="mt-3 text-sm leading-relaxed text-[#c9c9c3]">
                 Send a short brief and we&apos;ll reply with questions and next steps.

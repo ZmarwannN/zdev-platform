@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Logo, LogoMark } from "@/components/logo";
 import { logout } from "@/lib/auth/actions";
 import { InstallAppButton } from "./install-app";
+import { ThemeSwitch } from "@/components/theme-switch";
 import type { NavGroup } from "@/lib/portal-nav";
 import { Icon } from "./icons";
 
@@ -81,13 +82,18 @@ function UserBox({ user, collapsed }: { user: Props["user"]; collapsed?: boolean
   return (
     <div className="border-t border-[#2a2a2a] pt-4">
       <InstallAppButton collapsed={collapsed} />
-      {!collapsed && (
-        <Link href="/portal/account" className="block rounded-lg px-3 py-2 hover:bg-[#232323]">
-          <span className="block truncate text-sm font-semibold text-paper">{user.name}</span>
-          <span className="block font-mono text-[11px] text-[#8c8c86]">
-            {user.publicId} · {user.roleLabel}
-          </span>
-        </Link>
+      {collapsed ? (
+        <ThemeSwitch tone="sidebar" className="mx-auto mb-1 flex !size-10" />
+      ) : (
+        <div className="flex items-center gap-1">
+          <Link href="/portal/account" className="block min-w-0 flex-1 rounded-lg px-3 py-2 hover:bg-[#232323]">
+            <span className="block truncate text-sm font-semibold text-paper">{user.name}</span>
+            <span className="block truncate font-mono text-[11px] text-[#8c8c86]">
+              {user.publicId} · {user.roleLabel}
+            </span>
+          </Link>
+          <ThemeSwitch tone="sidebar" className="!size-10" />
+        </div>
       )}
       <form action={logout}>
         <button
@@ -137,7 +143,7 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
     <div className="min-h-dvh bg-paper lg:flex">
       {/* Desktop sidebar */}
       <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] duration-200 print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 keep-dark flex-col bg-ink p-3 transition-[width] duration-200 print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
       >
         <div className={`flex items-center py-2 ${collapsed ? "justify-center" : "justify-between px-2"}`}>
           <Link href="/portal" aria-label="Z.Dev portal home">
@@ -166,6 +172,7 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
           <Logo />
         </Link>
         <div className="flex items-center gap-2">
+        <ThemeSwitch />
         <Link
           href="/portal/notifications"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
@@ -189,7 +196,7 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close menu" className="animate-fade-in absolute inset-0 bg-ink/50 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
-          <div id="portal-drawer" className="animate-slide-in-left absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col bg-ink p-3 shadow-2xl">
+          <div id="portal-drawer" className="animate-slide-in-left absolute inset-y-0 left-0 keep-dark flex w-[85%] max-w-xs flex-col bg-ink p-3 shadow-2xl">
             <div className="flex items-center justify-between px-2 py-2">
               <Logo tone="paper" />
               <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-lg text-paper">
