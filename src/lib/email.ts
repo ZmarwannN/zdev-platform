@@ -1,4 +1,5 @@
 import "server-only";
+import { absoluteUrl } from "@/lib/site-url";
 
 // Transactional email. Sends through Resend when RESEND_API_KEY and EMAIL_FROM
 // are set; otherwise nothing is sent and callers show the link to the owner
@@ -30,13 +31,9 @@ export async function sendEmail(mail: Email): Promise<{ delivered: boolean }> {
   }
 }
 
-/**
- * Absolute link for emails. Built from configuration, never from the request's
- * Host header, so a forged Host can't redirect reset links to another site.
- */
+/** Absolute link for emails and one-time links. See siteUrl() for where the address comes from. */
 export function appLink(path: string) {
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  return new URL(path, base).toString();
+  return absoluteUrl(path);
 }
 
 export const inviteEmail = (name: string, publicId: string, link: string, days: number): Omit<Email, "to"> => ({

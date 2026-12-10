@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Manrope } from "next/font/google";
 import { RegisterServiceWorker } from "@/components/register-sw";
 import { themeInitScript } from "@/components/theme-switch";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -9,7 +10,7 @@ const manrope = Manrope({ subsets: ["latin"], weight: ["600", "700", "800"], var
 const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl()),
   title: { default: "Z.Dev · Software that runs your business", template: "%s · Z.Dev" },
   description:
     "Z.Dev builds websites, web applications, business management systems, dashboards and automation for growing companies.",
