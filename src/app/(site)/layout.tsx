@@ -1,6 +1,5 @@
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
-import { PageTransition } from "@/components/page-transition";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,9 +8,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         Skip to content
       </a>
       <Header />
-      <main id="main">
-        <PageTransition>{children}</PageTransition>
-      </main>
+      <main id="main">{children}</main>
       <Footer />
     </>
   );

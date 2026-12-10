@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ViewTransition } from "react";
 import { StatusBadge } from "@/components/status-badge";
 import { ArrowRight } from "@/components/ui";
 import type { PortfolioProject } from "@/generated/prisma/client";
@@ -11,7 +10,6 @@ export function PortfolioCard({ project }: { project: PortfolioProject }) {
       href={`/portfolio/${project.slug}`}
       className="lift group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-ink"
     >
-      <ViewTransition name={`cover-${project.slug}`} share="morph" default="none">
       <div className="grid-bg relative aspect-[16/10] overflow-hidden border-b border-line bg-paper">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -24,7 +22,6 @@ export function PortfolioCard({ project }: { project: PortfolioProject }) {
           </div>
         )}
       </div>
-      </ViewTransition>
       <div className="flex flex-1 flex-col gap-3 p-6">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-graphite">{project.category}</span>

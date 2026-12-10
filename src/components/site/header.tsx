@@ -68,7 +68,6 @@ export function Header() {
 
   return (
     <header
-      style={{ viewTransitionName: "site-header" }}
       className={`sticky top-0 z-40 border-b bg-paper/85 backdrop-blur transition-[border-color,box-shadow] duration-300 ${
         scrolled || open ? "border-line shadow-[0_8px_24px_-18px_rgba(17,17,17,0.35)]" : "border-transparent"
       }`}

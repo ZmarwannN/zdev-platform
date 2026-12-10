@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, ViewTransition } from "react";
+import { Suspense } from "react";
 import { CtaBand } from "@/components/site/cta-band";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, Container, Eyebrow } from "@/components/ui";
@@ -56,23 +56,17 @@ async function ProjectDetail({ params }: { params: Promise<Params> }) {
                 {p.images.map((src, i) => {
                   // eslint-disable-next-line @next/next/no-img-element
                   const img = <img src={src} alt={`${p.name} screenshot ${i + 1}`} className="w-full rounded-card border border-line" />;
-                  return i === 0 ? (
-                    <ViewTransition key={src} name={`cover-${p.slug}`} share="morph" default="none">
-                      {img}
-                    </ViewTransition>
-                  ) : (
-                    <div key={src} className="reveal">
+                  return (
+                    <div key={src} className={i === 0 ? "" : "reveal"}>
                       {img}
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <ViewTransition name={`cover-${p.slug}`} share="morph" default="none">
-                <div className="grid-bg flex aspect-[16/9] items-center justify-center rounded-card border border-line bg-surface">
-                  <span className="text-sm text-graphite">Screenshots coming soon</span>
-                </div>
-              </ViewTransition>
+              <div className="grid-bg flex aspect-[16/9] items-center justify-center rounded-card border border-line bg-surface">
+                <span className="text-sm text-graphite">Screenshots coming soon</span>
+              </div>
             )}
             {p.problem && <Block title="The problem">{p.problem}</Block>}
             {p.features.length > 0 && (

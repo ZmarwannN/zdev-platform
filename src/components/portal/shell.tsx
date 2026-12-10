@@ -8,7 +8,6 @@ import { logout } from "@/lib/auth/actions";
 import { InstallAppButton } from "./install-app";
 import type { NavGroup } from "@/lib/portal-nav";
 import { Icon } from "./icons";
-import { NAV_TRANSITION, PageTransition } from "@/components/page-transition";
 
 type Props = {
   nav: NavGroup[];
@@ -49,7 +48,6 @@ function NavList({ nav, collapsed, onNavigate }: { nav: NavGroup[]; collapsed?: 
                 <li key={i.href}>
                   <Link
                     href={i.href}
-                    transitionTypes={NAV_TRANSITION}
                     onClick={onNavigate}
                     aria-current={active(i.href) ? "page" : undefined}
                     title={collapsed ? i.label : undefined}
@@ -139,7 +137,6 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
     <div className="min-h-dvh bg-paper lg:flex">
       {/* Desktop sidebar */}
       <aside
-        style={{ viewTransitionName: "portal-sidebar" }}
         className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-ink p-3 transition-[width] duration-200 print:!hidden lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}
       >
         <div className={`flex items-center py-2 ${collapsed ? "justify-center" : "justify-between px-2"}`}>
@@ -164,7 +161,7 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
       </aside>
 
       {/* Mobile top bar + drawer */}
-      <header style={{ viewTransitionName: "portal-topbar" }} className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur print:hidden lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur print:hidden lg:hidden">
         <Link href="/portal" aria-label="Z.Dev portal home">
           <Logo />
         </Link>
@@ -207,9 +204,7 @@ export function PortalShell({ nav, user, initialCollapsed = false, children }: P
         </div>
       )}
 
-      <main id="main" className="min-w-0 flex-1">
-        <PageTransition only="nav">{children}</PageTransition>
-      </main>
+      <main id="main" className="min-w-0 flex-1">{children}</main>
     </div>
   );
 }
