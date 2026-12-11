@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   "settings.manage", // company settings, contact details
   "permissions.manage", // roles and per-user permission overrides
   "audit.view",
-  "employees.manage", // create, invite, deactivate employee accounts
+  "employees.manage", // create, deactivate employee accounts, set temporary passwords
   "clients.manage", // full client account management
   "clients.create", // create clients (PMs, when granted)
   "projects.create",
@@ -122,7 +122,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "audit.view": "View the audit log",
   "employees.manage": "Manage employee accounts",
   "clients.manage": "Manage client accounts and companies",
-  "clients.create": "Invite new clients",
+  "clients.create": "Add new clients",
   "projects.create": "Create projects",
   "projects.delete": "Delete projects",
   "projects.manage_all": "Manage all projects",

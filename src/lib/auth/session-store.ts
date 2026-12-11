@@ -16,6 +16,8 @@ export type SessionUser = {
   name: string;
   email: string;
   role: Role;
+  /** Signed in with a temporary password the owner set: must choose their own before anything else. */
+  mustChangePassword: boolean;
   sessionId: string;
   overrides: { permission: string; granted: boolean }[];
 };
@@ -52,6 +54,7 @@ export async function validateSession(
           email: true,
           role: true,
           status: true,
+          mustChangePassword: true,
           permissionOverrides: { select: { permission: true, granted: true } },
         },
       },
@@ -69,8 +72,8 @@ export async function validateSession(
     await db.session.update({ where: { id: session.id }, data: { expiresAt } });
     renewed = true;
   }
-  const { permissionOverrides, id, publicId, name, email, role } = session.user;
-  const u = { id, publicId, name, email, role };
+  const { permissionOverrides, id, publicId, name, email, role, mustChangePassword } = session.user;
+  const u = { id, publicId, name, email, role, mustChangePassword };
   return { user: { ...u, sessionId: session.id, overrides: permissionOverrides }, expiresAt, renewed };
 }
 

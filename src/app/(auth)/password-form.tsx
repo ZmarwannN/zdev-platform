@@ -6,14 +6,14 @@ import { Button } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 import { authField } from "./auth-frame";
 
-/** New-password form used by invitation and reset links. */
+/** New-password form used by invitation and reset links, and after a temporary password. */
 export function PasswordForm({
   token,
   action,
   username,
   submitLabel,
 }: {
-  token: string;
+  token?: string;
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   username: string;
   submitLabel: string;
@@ -21,7 +21,7 @@ export function PasswordForm({
   const [state, formAction, pending] = useActionState(action, { status: "idle" } as FormState);
   return (
     <form action={formAction} className="space-y-5">
-      <input type="hidden" name="token" value={token} />
+      {token && <input type="hidden" name="token" value={token} />}
       {/* Lets password managers save the new password against the right account. */}
       <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
       <div>

@@ -26,7 +26,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         eyebrow="People"
         title="Team"
         description="Employees and their Z.Dev IDs. IDs are issued in order and never reused."
-        actions={<ButtonLink href="/portal/team/new" variant="dark">Invite team member</ButtonLink>}
+        actions={<ButtonLink href="/portal/team/new" variant="dark">Add team member</ButtonLink>}
       />
       <div role="group" aria-label="Filter by status" className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         {filters.map((f) => (
@@ -74,7 +74,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             </table>
           </div>
         ) : (
-          <EmptyState title="Nobody here yet" body="Invite a developer or project manager. They get a link to set their own password." />
+          <EmptyState title="Nobody here yet" body="Add a developer or project manager. You give them a temporary password and they choose their own when they first sign in." />
         )}
       </div>
     </PageBody>

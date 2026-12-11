@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { CHOOSE_PASSWORD_PATH, getSessionUser } from "@/lib/auth/dal";
 import { AuthFrame } from "../auth-frame";
 import { LoginForm } from "./login-form";
 
@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false } }
 type Search = Promise<{ next?: string; reset?: string }>;
 
 async function Gate({ searchParams }: { searchParams: Search }) {
-  if (await getCurrentUser()) redirect("/portal");
+  const user = await getSessionUser();
+  if (user) redirect(user.mustChangePassword ? CHOOSE_PASSWORD_PATH : "/portal");
   const { next, reset } = await searchParams;
   return (
     <>

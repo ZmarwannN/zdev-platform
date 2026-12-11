@@ -2,7 +2,8 @@ import { ActionForm } from "@/components/portal/form";
 import { Badge, Panel } from "@/components/portal/page";
 import type { AccountStatus, Role } from "@/generated/prisma/enums";
 import { OWNER_ONLY, overridablePermissions, PERMISSION_LABELS, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
-import { createResetLink, resendInvitation, savePermissionOverrides, setAccountActive } from "./actions";
+import { TempPasswordField } from "@/components/portal/temp-password";
+import { createResetLink, savePermissionOverrides, setAccountActive, setTemporaryPassword } from "./actions";
 
 export const STATUS_BADGE: Record<AccountStatus, { label: string; tone: "good" | "signal" | "neutral" }> = {
   ACTIVE: { label: "Active", tone: "good" },
@@ -19,6 +20,7 @@ type Target = {
   status: AccountStatus;
   lastLoginAt: Date | null;
   createdAt: Date;
+  mustChangePassword?: boolean;
   openInviteExpiresAt?: Date | null;
 };
 
@@ -37,6 +39,12 @@ export function AccountPanel({ user }: { user: Target }) {
           <dt className="text-graphite">Last sign-in</dt>
           <dd>{user.lastLoginAt ? fmt(user.lastLoginAt) : "Never"}</dd>
         </div>
+        {user.status === "ACTIVE" && user.mustChangePassword && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-graphite">Password</dt>
+            <dd className="text-signal-ink">Temporary, not changed yet</dd>
+          </div>
+        )}
         {user.status === "INVITED" && (
           <div className="flex justify-between gap-3">
             <dt className="text-graphite">Invite link</dt>
@@ -52,13 +60,23 @@ export function AccountPanel({ user }: { user: Target }) {
       </dl>
       <div className="mt-5 space-y-4 border-t border-line pt-5">
         {user.status === "INVITED" && (
-          <ActionForm action={resendInvitation.bind(null, user.id)} submitLabel="Create new invite link" variant="outline">
-            <p className="text-sm text-graphite">Replaces any earlier link. Emailed when email is set up.</p>
+          <ActionForm action={setTemporaryPassword.bind(null, user.id)} submitLabel="Set temporary password" variant="dark">
+            <p className="text-sm text-graphite">This account hasn&apos;t signed in yet. Give it a temporary password to share with them. Any earlier invite link stops working.</p>
+            <TempPasswordField idPrefix={`tp-${user.id}`} />
           </ActionForm>
         )}
         {user.status === "ACTIVE" && (
+          <details className="rounded-lg border border-line p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Set a new temporary password</summary>
+            <ActionForm action={setTemporaryPassword.bind(null, user.id)} submitLabel="Set temporary password" variant="outline" className="mt-4">
+              <p className="text-sm text-graphite">For someone who is locked out. Signs them out everywhere; they choose their own password at the next sign-in.</p>
+              <TempPasswordField idPrefix={`tp-${user.id}`} />
+            </ActionForm>
+          </details>
+        )}
+        {user.status === "ACTIVE" && (
           <ActionForm action={createResetLink.bind(null, user.id)} submitLabel="Create password reset link" variant="outline">
-            <p className="text-sm text-graphite">A one-hour link to choose a new password. Their current password keeps working until they use it.</p>
+            <p className="text-sm text-graphite">Or a one-hour link to choose a new password. Their current password keeps working until they use it.</p>
           </ActionForm>
         )}
         {user.status === "DEACTIVATED" ? (

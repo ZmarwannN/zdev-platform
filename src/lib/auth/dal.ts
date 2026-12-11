@@ -18,8 +18,11 @@ export class AuthorizationError extends Error {
   }
 }
 
-/** The signed-in user for this request, or null. Deduplicated per request. */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+/**
+ * The session's user, including one still on a temporary password. Only the
+ * choose-your-password screen should use this directly.
+ */
+export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const token = await readSessionToken();
   if (!token) return null;
   // Session checks compare against the current time: never part of a prerender.
@@ -29,10 +32,22 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return { ...result.user, permissions: resolvePermissions(result.user.role, result.user.overrides) };
 });
 
+/**
+ * The signed-in user for this request, or null. Someone still on a temporary
+ * password counts as not signed in until they choose their own.
+ */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const user = await getSessionUser();
+  return user && !user.mustChangePassword ? user : null;
+}
+
+export const CHOOSE_PASSWORD_PATH = "/choose-password";
+
 /** For pages: redirects to sign-in when there is no valid session. */
 export async function requireUser(): Promise<CurrentUser> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect(CHOOSE_PASSWORD_PATH);
   return user;
 }
 
@@ -45,8 +60,9 @@ export async function requirePagePermission(permission: Permission): Promise<Cur
 
 /** For server actions: throws when not signed in or not allowed. */
 export async function authorize(permission?: Permission): Promise<CurrentUser> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) throw new AuthorizationError("Your session has ended. Please sign in again.");
+  if (user.mustChangePassword) throw new AuthorizationError("Choose your own password first.");
   if (permission && !user.permissions.has(permission)) throw new AuthorizationError();
   return user;
 }
