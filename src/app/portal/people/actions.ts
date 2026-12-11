@@ -2,21 +2,23 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
-import { INVITE_TTL_MS, issueInvitation, issuePasswordReset } from "@/lib/accounts/tokens-store";
+import { issuePasswordReset } from "@/lib/accounts/tokens-store";
+import { generateTempPassword } from "@/lib/accounts/temp-password";
 import { audit } from "@/lib/audit";
 import { AuthorizationError, authorize } from "@/lib/auth/dal";
+import { checkNewPassword, hashPassword } from "@/lib/auth/password";
 import { isPermission, managePermissionFor, overridablePermissions, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import { revokeAllSessions } from "@/lib/auth/session-store";
 import { db } from "@/lib/db";
-import { appLink, inviteEmail, resetEmail, sendEmail } from "@/lib/email";
-import { fail, type FormState, ok as okState } from "@/lib/form-state";
+import { appLink, resetEmail, sendEmail } from "@/lib/email";
+import { type Credentials, fail, type FormState, ok as okState } from "@/lib/form-state";
 import { refresh } from "next/cache";
 import { nextPublicId } from "@/lib/ids";
 import { requestMeta } from "@/lib/request";
 import { firstError } from "@/lib/validation/content";
 import {
-  inviteClientSchema,
-  inviteEmployeeSchema,
+  addClientSchema,
+  addEmployeeSchema,
   organizationSchema,
   updateClientContactSchema,
   updateEmployeeSchema,
@@ -26,7 +28,6 @@ import {
 
 const isUniqueError = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
-const INVITE_DAYS = INVITE_TTL_MS / 86_400_000;
 
 /** Loads the target account and checks the caller may manage it. */
 async function authorizeOver(userId: string) {
@@ -38,34 +39,53 @@ async function authorizeOver(userId: string) {
   return { me, target };
 }
 
-async function deliverInvite(user: { name: string; email: string; publicId: string }, token: string) {
-  const link = appLink(`/invite/${token}`);
-  const { delivered } = await sendEmail({ to: user.email, ...inviteEmail(user.name, user.publicId, link, INVITE_DAYS) });
-  return { link, delivered };
+/**
+ * The temporary password for a new or reset account: the one the owner typed
+ * (checked like any new password), or a generated one.
+ */
+async function tempPasswordFor(
+  typed: string | undefined,
+  person: { email: string; name: string },
+): Promise<{ password: string; hash: string } | { error: string }> {
+  if (!typed) {
+    const password = generateTempPassword();
+    return { password, hash: await hashPassword(password) };
+  }
+  const problem = await checkNewPassword(typed, person);
+  if (problem) return { error: `Temporary password: ${problem}` };
+  return { password: typed, hash: await hashPassword(typed) };
 }
 
-const inviteMessage = (publicId: string, delivered: boolean) =>
-  delivered
-    ? `Invitation emailed. Their ID is ${publicId}. You can also share the link below.`
-    : `Account ${publicId} created. Email isn't set up yet, so send them this link yourself.`;
+const credentialsFor = (u: { name: string; publicId: string; email: string }, password: string): Credentials => ({
+  name: u.name,
+  publicId: u.publicId,
+  email: u.email,
+  password,
+  loginUrl: appLink("/login"),
+});
 
+const createdMessage = (publicId: string) =>
+  `Account ${publicId} created. Share the sign-in details below privately. They'll choose their own password the first time they sign in.`;
 
 /** Success result that also re-renders the current page with the new data. */
-function ok(message?: string, link?: string): FormState {
+function ok(message?: string, link?: string, credentials?: Credentials): FormState {
   refresh();
-  return okState(message, link);
+  return okState(message, link, credentials);
 }
 
 // ── Employees ──
 
-export async function inviteEmployee(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function addEmployee(_prev: FormState, formData: FormData): Promise<FormState> {
   const me = await authorize("employees.manage");
-  const parsed = inviteEmployeeSchema.safeParse(Object.fromEntries(formData));
+  const parsed = addEmployeeSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(firstError(parsed.error));
-  const { email, name, role, ...profile } = parsed.data;
+  const { email, name, role, tempPassword, ...profile } = parsed.data;
   const { ip } = await requestMeta();
+  if (await db.user.findUnique({ where: { email }, select: { id: true } })) return fail("An account with that email already exists.");
+  const pw = await tempPasswordFor(tempPassword, { email, name });
+  if ("error" in pw) return fail(pw.error);
 
-  let created: { id: string; publicId: string; token: string };
+  let created: { id: string; publicId: string };
   try {
     created = await db.$transaction(async (tx) => {
       const publicId = await nextPublicId(tx, "employee");
@@ -75,22 +95,29 @@ export async function inviteEmployee(_prev: FormState, formData: FormData): Prom
           email,
           name,
           role,
-          status: "INVITED",
+          status: "ACTIVE",
+          passwordHash: pw.hash,
+          mustChangePassword: true,
           employeeProfile: {
             create: { ...profile, startDate: profile.startDate ? new Date(profile.startDate) : null },
           },
         },
       });
-      const { token } = await issueInvitation(tx, user, me.id);
-      await audit(tx, { actorId: me.id, action: "employee.invite", entityType: "User", entityId: user.id, after: { publicId, email, role }, ip });
-      return { id: user.id, publicId, token };
+      await audit(tx, {
+        actorId: me.id,
+        action: "employee.create",
+        entityType: "User",
+        entityId: user.id,
+        after: { publicId, email, role, tempPassword: tempPassword ? "typed" : "generated" },
+        ip,
+      });
+      return { id: user.id, publicId };
     });
   } catch (e) {
     if (isUniqueError(e)) return fail("An account with that email already exists.");
     throw e;
   }
-  const { link, delivered } = await deliverInvite({ name, email, publicId: created.publicId }, created.token);
-  return ok(inviteMessage(created.publicId, delivered), link);
+  return ok(createdMessage(created.publicId), undefined, credentialsFor({ name, email, publicId: created.publicId }, pw.password));
 }
 
 export async function updateEmployee(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -129,10 +156,10 @@ export async function updateEmployee(userId: string, _prev: FormState, formData:
 
 // ── Clients ──
 
-export async function inviteClient(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function addClient(_prev: FormState, formData: FormData): Promise<FormState> {
   const me = await authorize();
   if (!me.permissions.has("clients.manage") && !me.permissions.has("clients.create")) throw new AuthorizationError();
-  const parsed = inviteClientSchema.safeParse(Object.fromEntries(formData));
+  const parsed = addClientSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(firstError(parsed.error));
   const d = parsed.data;
   const { ip } = await requestMeta();
@@ -141,8 +168,11 @@ export async function inviteClient(_prev: FormState, formData: FormData): Promis
     const org = await db.clientOrganization.findUnique({ where: { id: d.organizationId } });
     if (!org || org.archivedAt) return fail("That company doesn't exist.");
   }
+  if (await db.user.findUnique({ where: { email: d.email }, select: { id: true } })) return fail("An account with that email already exists.");
+  const pw = await tempPasswordFor(d.tempPassword, { email: d.email, name: d.name });
+  if ("error" in pw) return fail(pw.error);
 
-  let created: { id: string; publicId: string; token: string };
+  let created: { id: string; publicId: string };
   try {
     created = await db.$transaction(async (tx) => {
       const organizationId =
@@ -156,27 +186,27 @@ export async function inviteClient(_prev: FormState, formData: FormData): Promis
           email: d.email,
           name: d.name,
           role: "CLIENT",
-          status: "INVITED",
+          status: "ACTIVE",
+          passwordHash: pw.hash,
+          mustChangePassword: true,
           clientContact: { create: { organizationId, jobTitle: d.jobTitle ?? null, isPrimary: d.isPrimary } },
         },
       });
-      const { token } = await issueInvitation(tx, user, me.id);
       await audit(tx, {
         actorId: me.id,
-        action: "client.invite",
+        action: "client.create",
         entityType: "User",
         entityId: user.id,
-        after: { publicId, email: d.email, organizationId, newOrganization: !d.organizationId },
+        after: { publicId, email: d.email, organizationId, newOrganization: !d.organizationId, tempPassword: d.tempPassword ? "typed" : "generated" },
         ip,
       });
-      return { id: user.id, publicId, token };
+      return { id: user.id, publicId };
     });
   } catch (e) {
     if (isUniqueError(e)) return fail("An account with that email already exists.");
     throw e;
   }
-  const { link, delivered } = await deliverInvite({ name: d.name, email: d.email, publicId: created.publicId }, created.token);
-  return ok(inviteMessage(created.publicId, delivered), link);
+  return ok(createdMessage(created.publicId), undefined, credentialsFor({ name: d.name, email: d.email, publicId: created.publicId }, pw.password));
 }
 
 export async function updateClientContact(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -224,16 +254,37 @@ export async function updateOrganization(orgId: string, _prev: FormState, formDa
 
 // ── Account lifecycle (employees and clients) ──
 
-export async function resendInvitation(userId: string): Promise<FormState> {
+/**
+ * Gives the account a new temporary password (for someone who never set one up,
+ * or who is locked out). Signs them out everywhere and cancels open links.
+ */
+export async function setTemporaryPassword(userId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { me, target } = await authorizeOver(userId);
-  if (target.status !== "INVITED") return fail("This account has already been set up.");
-  const { token } = await db.$transaction(async (tx) => {
-    const issued = await issueInvitation(tx, target, me.id);
-    await audit(tx, { actorId: me.id, action: "invite.resend", entityType: "User", entityId: userId, ip: (await requestMeta()).ip });
-    return issued;
+  if (target.status === "DEACTIVATED") return fail("Reactivate the account first.");
+  const typed = String(formData.get("tempPassword") ?? "").trim() || undefined;
+  const pw = await tempPasswordFor(typed, target);
+  if ("error" in pw) return fail(pw.error);
+  const now = new Date();
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash: pw.hash, mustChangePassword: true, status: "ACTIVE" } });
+    await revokeAllSessions(tx, userId);
+    await tx.invitation.updateMany({ where: { userId, acceptedAt: null, revokedAt: null }, data: { revokedAt: now } });
+    await tx.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: now } });
+    await audit(tx, {
+      actorId: me.id,
+      action: "auth.temp_password_set",
+      entityType: "User",
+      entityId: userId,
+      before: { status: target.status },
+      after: { tempPassword: typed ? "typed" : "generated" },
+      ip: (await requestMeta()).ip,
+    });
   });
-  const { link, delivered } = await deliverInvite(target, token);
-  return ok(delivered ? "New invitation emailed. Earlier links no longer work." : "New link created. Earlier links no longer work.", link);
+  return ok(
+    "Temporary password set. They've been signed out everywhere and will choose their own password at their next sign-in.",
+    undefined,
+    credentialsFor(target, pw.password),
+  );
 }
 
 export async function createResetLink(userId: string): Promise<FormState> {
@@ -262,11 +313,11 @@ export async function setAccountActive(userId: string, active: boolean, _prev: F
     return ok("Account deactivated and signed out everywhere. Its ID stays reserved.");
   }
   if (target.status !== "DEACTIVATED") return ok("This account is already enabled.");
-  // An account that never set a password goes back to "invited" and needs a new link.
+  // An account that never set a password goes back to "invited" and needs a temporary password.
   const status = target.passwordHash ? "ACTIVE" : "INVITED";
   await db.user.update({ where: { id: userId }, data: { status } });
   await audit(db, { actorId: me.id, action: "account.reactivate", entityType: "User", entityId: userId, after: { status }, ip });
-  return ok(status === "ACTIVE" ? "Account reactivated." : "Account restored as invited. Send a new invitation link.");
+  return ok(status === "ACTIVE" ? "Account reactivated." : "Account restored. Set a temporary password so they can sign in.");
 }
 
 // ── Permission overrides ──

@@ -69,7 +69,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
                 <TextField name="projectRole" label="Role on this project" placeholder="e.g. Backend developer" />
               </ActionForm>
             ) : (
-              <p className="mt-4 text-sm text-graphite">Everyone on the team is already on this project. Invite more people from Team.</p>
+              <p className="mt-4 text-sm text-graphite">Everyone on the team is already on this project. Add more people from Team.</p>
             )}
             <p className="mt-3 text-xs text-graphite">Removing someone unassigns their open tasks.</p>
           </Panel>

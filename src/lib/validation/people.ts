@@ -34,13 +34,17 @@ const employeeFields = {
   hourlyRate: money,
 };
 
-export const inviteEmployeeSchema = z.object({ ...employeeFields, email: emailField });
+// Left empty, the server generates one. Length and breach checks happen in the action.
+const tempPassword = opt(z.string().trim().max(128));
+
+export const addEmployeeSchema = z.object({ ...employeeFields, email: emailField, tempPassword });
 export const updateEmployeeSchema = z.object(employeeFields);
 
-export const inviteClientSchema = z
+export const addClientSchema = z
   .object({
     name,
     email: emailField,
+    tempPassword,
     jobTitle: opt(z.string().trim().max(80)),
     organizationId: opt(z.uuid()),
     companyName: opt(z.string().trim().min(2).max(120)),
@@ -70,3 +74,7 @@ export const newPasswordSchema = z
   .refine((d) => d.password === d.confirm, { message: "The passwords don't match.", path: ["confirm"] });
 
 export const forgotPasswordSchema = z.object({ email: emailField });
+
+export const choosePasswordSchema = z
+  .object({ password: z.string().max(256), confirm: z.string().max(256) })
+  .refine((d) => d.password === d.confirm, { message: "The passwords don't match.", path: ["confirm"] });

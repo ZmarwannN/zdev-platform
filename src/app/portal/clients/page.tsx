@@ -28,7 +28,7 @@ export default async function ClientsPage() {
         eyebrow="People"
         title="Clients"
         description="Client companies and the people who sign in to the client portal. Each person gets a ZDEV-CLI ID that is never reused."
-        actions={<ButtonLink href="/portal/clients/new" variant="dark">Invite client</ButtonLink>}
+        actions={<ButtonLink href="/portal/clients/new" variant="dark">Add client</ButtonLink>}
       />
       <div className="mt-6 space-y-4">
         {orgs.length ? (
@@ -59,7 +59,7 @@ export default async function ClientsPage() {
             </section>
           ))
         ) : (
-          <EmptyState title="No clients yet" body="Invite a client contact. Their company is created with them." />
+          <EmptyState title="No clients yet" body="Add a client contact. Their company is created with them." />
         )}
       </div>
     </PageBody>

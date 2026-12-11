@@ -77,39 +77,50 @@ async function run(browser: Browser) {
     assert.equal(await owner.getByText("E2E Showcase Project").count(), 0);
   });
 
-  // ── Phase 3: invitations, IDs, reset links, deactivation ──
+  // ── Phase 3: temporary passwords, IDs, reset links, deactivation ──
   // Creates real accounts with the next ZDEV IDs (a local or staging database only).
   const stamp = Date.now();
-  const devEmail = `e2e-invitee-${stamp}@example.test`;
+  const devEmail = `e2e-member-${stamp}@example.test`;
   const PW1 = "e2e first passphrase 2026";
   const PW2 = "e2e second passphrase 2026";
-  let inviteLink = "";
-  await step("owner invites a developer and gets a one-time link", async () => {
+  let tempPw = "";
+  let empId = "";
+  await step("owner adds a developer and gets a generated temporary password", async () => {
     await owner.goto(`${BASE}/portal/team/new`);
     await owner.fill("#email", devEmail);
-    await owner.fill("#name", "E2E Invitee");
+    await owner.fill("#name", "E2E Member");
     await owner.fill("#skills", "TypeScript, Testing");
-    await owner.getByRole("button", { name: "Create account and invite" }).click();
-    inviteLink = (await owner.getByTestId("one-time-link").innerText()).trim();
-    assert.match(inviteLink, /\/invite\/[\w-]{40,}$/);
-    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-invite.png`, fullPage: true });
+    await owner.getByRole("button", { name: "Generate" }).click();
+    assert.match(await owner.inputValue("#tempPassword"), /^\w{4}(-\w{4}){3}$/);
+    await owner.getByRole("button", { name: "Create account" }).click();
+    tempPw = (await owner.getByTestId("credential-password").innerText()).trim();
+    empId = (await owner.getByTestId("credential-id").innerText()).trim();
+    assert.match(empId, /^ZDEV-EMP-\d{4}$/);
+    if (SHOTS) await owner.screenshot({ path: `${SHOTS}/owner-add-member.png`, fullPage: true });
   });
   const invitee = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
-  let empId = "";
-  await step("invitee sees their ZDEV-EMP ID, sets a password and lands in the portal", async () => {
-    await invitee.goto(inviteLink);
-    empId = (await invitee.getByTestId("invite-public-id").innerText()).trim();
-    assert.match(empId, /^ZDEV-EMP-\d{4}$/);
-    if (SHOTS) await invitee.screenshot({ path: `${SHOTS}/invite-accept.png`, fullPage: true });
+  await step("member signs in with it, must choose their own password, then lands in the portal", async () => {
+    await invitee.goto(`${BASE}/login`);
+    await invitee.fill("#identifier", empId);
+    await invitee.fill("#password", tempPw);
+    await Promise.all([invitee.waitForURL(/\/choose-password/), invitee.getByRole("button", { name: "Sign in" }).click()]);
+    assert.equal((await invitee.getByTestId("choose-public-id").innerText()).trim(), empId);
+    // The portal stays closed until they do.
+    await invitee.goto(`${BASE}/portal/projects`);
+    await invitee.waitForURL(/\/choose-password/);
+    if (SHOTS) await invitee.screenshot({ path: `${SHOTS}/choose-password.png`, fullPage: true });
     await invitee.fill("#password", PW1);
     await invitee.fill("#confirm", PW1);
-    await Promise.all([invitee.waitForURL(/\/portal/), invitee.getByRole("button", { name: "Set password and sign in" }).click()]);
+    await Promise.all([invitee.waitForURL(/\/portal/), invitee.getByRole("button", { name: "Save password and continue" }).click()]);
     assert.equal(await refused(invitee, "/portal/team"), true, "new developer can open Team");
   });
-  await step("the invite link can't be used twice", async () => {
+  await step("the temporary password no longer works", async () => {
     const other = await (await browser.newContext()).newPage();
-    await other.goto(inviteLink);
-    await other.getByText("already been used").waitFor();
+    await other.goto(`${BASE}/login`);
+    await other.fill("#identifier", empId);
+    await other.fill("#password", tempPw);
+    await other.getByRole("button", { name: "Sign in" }).click();
+    await other.getByText("don't match an active account").waitFor();
   });
   let resetLink = "";
   await step("owner sees them on the Team page and creates a reset link", async () => {
@@ -141,16 +152,15 @@ async function run(browser: Browser) {
     await invitee.goto(`${BASE}/portal`);
     await invitee.waitForURL(/\/login/);
   });
-  await step("owner invites a client with a new company", async () => {
+  await step("owner adds a client with a new company and their own temporary password", async () => {
     await owner.goto(`${BASE}/portal/clients/new`);
     await owner.fill("#companyName", `E2E Company ${stamp}`);
     await owner.fill("#name", "E2E Client Contact");
     await owner.fill("#email", `e2e-client-${stamp}@example.test`);
-    await owner.getByRole("button", { name: "Create account and invite" }).click();
-    const link = (await owner.getByTestId("one-time-link").innerText()).trim();
-    const c = await (await browser.newContext()).newPage();
-    await c.goto(link);
-    assert.match(await c.getByTestId("invite-public-id").innerText(), /^ZDEV-CLI-\d{4}$/);
+    await owner.fill("#tempPassword", "E2E-Client-Temp-2026");
+    await owner.getByRole("button", { name: "Create account" }).click();
+    assert.match(await owner.getByTestId("credential-id").innerText(), /^ZDEV-CLI-\d{4}$/);
+    assert.equal((await owner.getByTestId("credential-password").innerText()).trim(), "E2E-Client-Temp-2026");
     await owner.goto(`${BASE}/portal/clients`);
     await owner.getByText(`E2E Company ${stamp}`).waitFor();
   });

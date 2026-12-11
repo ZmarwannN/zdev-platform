@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { requestMeta } from "@/lib/request";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "./cookies";
-import { authorize } from "./dal";
+import { authorize, CHOOSE_PASSWORD_PATH } from "./dal";
 import { burnVerifyTime, checkNewPassword, hashPassword, verifyPassword } from "./password";
 import { createSession, revokeAllSessions, revokeSession, validateSession } from "./session-store";
 
@@ -64,7 +64,8 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit(db, { actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id, ip });
   await setSessionCookie(token, cookieExpiresAt);
-  redirect(safeNext(next));
+  // First sign-in with a temporary password from the owner: choose their own first.
+  redirect(user.mustChangePassword ? CHOOSE_PASSWORD_PATH : safeNext(next));
 }
 
 export async function logout() {

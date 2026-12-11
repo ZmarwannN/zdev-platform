@@ -9,10 +9,11 @@ import { appLink, resetEmail, sendEmail } from "@/lib/email";
 import { fail, type FormState, ok } from "@/lib/form-state";
 import { rateLimit } from "@/lib/rate-limit";
 import { requestMeta } from "@/lib/request";
-import { forgotPasswordSchema, newPasswordSchema } from "@/lib/validation/people";
+import { choosePasswordSchema, forgotPasswordSchema, newPasswordSchema } from "@/lib/validation/people";
 import { setSessionCookie } from "./cookies";
-import { checkNewPassword } from "./password";
-import { createSession } from "./session-store";
+import { getSessionUser } from "./dal";
+import { checkNewPassword, hashPassword, verifyPassword } from "./password";
+import { createSession, revokeAllSessions } from "./session-store";
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -83,4 +84,31 @@ export async function resetPassword(_prev: FormState, formData: FormData): Promi
   const result = await completePasswordReset(db, parsed.data.token, parsed.data.password, ip);
   if (!result.ok) return fail("This reset link isn't valid any more. Request a new one.");
   redirect("/login?reset=1");
+}
+
+/**
+ * First sign-in with a temporary password from the owner: the member replaces
+ * it with their own before they can use the portal.
+ */
+export async function chooseOwnPassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const me = await getSessionUser();
+  if (!me) redirect("/login");
+  if (!me.mustChangePassword) redirect("/portal");
+  const parsed = choosePasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  const { ip } = await requestMeta();
+  if (!rateLimit(`choosepw:${me.id}`, 10, FIFTEEN_MIN).ok) return fail("Too many attempts. Wait 15 minutes and try again.");
+
+  const problem = await checkNewPassword(parsed.data.password, { email: me.email, name: me.name });
+  if (problem) return fail(problem);
+  const user = await db.user.findUniqueOrThrow({ where: { id: me.id } });
+  if (user.passwordHash && (await verifyPassword(user.passwordHash, parsed.data.password)))
+    return fail("Choose a different password from the temporary one.");
+
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(parsed.data.password), mustChangePassword: false } });
+    await revokeAllSessions(tx, me.id, me.sessionId);
+    await audit(tx, { actorId: me.id, action: "auth.temp_password_replaced", entityType: "User", entityId: me.id, ip });
+  });
+  redirect("/portal?welcome=1");
 }

@@ -64,7 +64,7 @@ export async function getSetupChecklist() {
     { done: (founder?.skills.length ?? 0) > 0, label: "List your skills and technologies", href: "/portal/content/founder" },
     { done: unconfirmed === 0, label: "Confirm status, role and tech for published projects", href: "/portal/content/portfolio" },
     { done: !!contactValue.email, label: "Set the business email shown on the site", href: "/portal/settings" },
-    { done: owner > 0, label: "Invite your first team member or client", href: "/portal/team/new" },
+    { done: owner > 0, label: "Add your first team member or client", href: "/portal/team/new" },
   ];
 }
 

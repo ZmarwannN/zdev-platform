@@ -34,6 +34,8 @@ model User {
   role         Role
   status       AccountStatus @default(INVITED)
   passwordHash String?
+  // Set when the owner gives the account a temporary password; cleared when they choose their own.
+  mustChangePassword Boolean @default(false)
   lastLoginAt  DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

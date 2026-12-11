@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Checkbox, SelectField, TextField } from "@/components/portal/fields";
 import { ActionForm } from "@/components/portal/form";
+import { TempPasswordField } from "@/components/portal/temp-password";
 import { PageBody, PageHeader, Panel } from "@/components/portal/page";
 import { requireUser } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
-import { inviteClient } from "../../people/actions";
+import { addClient } from "../../people/actions";
 
-export const metadata = { title: "Invite client" };
+export const metadata = { title: "Add client" };
 
 export default async function NewClientPage() {
   const me = await requireUser();
@@ -18,12 +19,12 @@ export default async function NewClientPage() {
       <Link href="/portal/clients" className="text-sm font-medium text-graphite hover:text-ink">← Clients</Link>
       <div className="mt-4">
         <PageHeader
-          title="Invite client"
-          description="Creates the client's account with the next ZDEV-CLI ID and a 7-day link to set their own password."
+          title="Add client"
+          description="Creates the client's account with the next ZDEV-CLI ID and a temporary password you share with them. They choose their own password the first time they sign in."
         />
       </div>
       <Panel className="mt-6 max-w-3xl">
-        <ActionForm action={inviteClient} submitLabel="Create account and invite">
+        <ActionForm action={addClient} submitLabel="Create account">
           <fieldset className="space-y-5">
             <legend className="text-sm font-semibold">Company</legend>
             <SelectField
@@ -45,6 +46,10 @@ export default async function NewClientPage() {
               <TextField name="jobTitle" label="Job title" />
             </div>
             <Checkbox name="isPrimary" label="Primary contact" hint="The main person for approvals and invoices." defaultChecked />
+          </fieldset>
+          <fieldset className="border-t border-line pt-5">
+            <legend className="sr-only">Sign-in</legend>
+            <TempPasswordField />
           </fieldset>
         </ActionForm>
       </Panel>
