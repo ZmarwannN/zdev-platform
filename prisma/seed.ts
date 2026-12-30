@@ -160,6 +160,16 @@ async function main() {
     },
   });
   console.log(`Seeded ${services.length} services, ${portfolio.length} portfolio entries, founder profile.`);
+  // Vercel previews share the production database, so only a production deploy
+  // (or a non-Vercel setup) may publish the address. Once the row exists it
+  // belongs to Portal > Settings and is never touched here.
+  if (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production") {
+    await db.siteSetting.upsert({
+      where: { key: "contact" },
+      update: {},
+      create: { key: "contact", value: { email: "zdev.development@gmail.com" } },
+    });
+  }
 }
 
 main()
